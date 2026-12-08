@@ -11,7 +11,7 @@ local LocalPlayer = Players.LocalPlayer
 local CurrentCamera = Workspace.CurrentCamera
 
 -- 加载 UI 库
-local UI_Library_URL = "https://raw.githubusercontent.com/43548/7891/refs/heads/main/ui.lua"
+local UI_Library_URL = "https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"
 local Library = loadstring(game:HttpGet(UI_Library_URL))()
 
 -- 创建窗口
