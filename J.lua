@@ -210,3 +210,68 @@ Tab_General:Button({
         loadstring(game:HttpGet("https://pastebin.com/raw/V5PQy3y0", true))()
     end
 })
+
+-- 网易云音乐逻辑
+Tab_General:Button({
+    ["Title"] = "网易云",
+    ["Desc"] = "听音乐",
+    ["Callback"] = function()
+        -- 这是一个内嵌的音乐播放器UI
+        local MusicScript = loadstring(game:HttpGet("https://github.com/DevSloPo/Auto/raw/main/Ware-obfuscated.lua"))()
+        local MusicUI = MusicScript:new("沙脚本 | 音乐")
+        
+        local SearchTab = MusicUI:Tab("搜索")
+        local SearchSection = SearchTab:section("搜索", true)
+        
+        local ResultTab = MusicUI:Tab("数量")
+        local ResultSection = ResultTab:section("结果", true)
+        local ResultLabel = ResultSection:Label("搜索结果数量: 0")
+
+        SearchSection:Textbox("请输入歌曲名称", "", "输入歌曲名称后按回车", function(input)
+            local songName = input[1] -- 假设输入框返回table
+            local encodedName = HttpService:UrlEncode(songName)
+            local url = "https://music.163.com/api/search/get?s=" .. encodedName .. "&type=1&limit=100"
+            
+            local response = game:HttpGet(url)
+            local data = HttpService:JSONDecode(response)
+            
+            ResultSection:Label("当前搜索: " .. songName)
+            
+            if data and data.result and data.result.songs then
+                local songs = data.result.songs
+                if #songs > 0 then
+                   -- 原代码逻辑似乎在此中断，这里应该有播放逻辑，但原始代码未包含完整播放部分
+                   print("找到歌曲: " .. #songs .. "首")
+                   ResultLabel:Set("搜索结果数量: " .. #songs)
+                else
+                   print("未找到相关歌曲")
+                   ResultLabel:Set("搜索结果数量: 0")
+                end
+            else
+                print("API请求失败")
+            end
+        end)
+        -- 占位按钮
+        SearchSection:Button("开始播放音乐", function() print("没有歌曲可播放") end)
+        SearchSection:Button("停止播放音乐", function() print("没有正在播放的歌曲") end)
+    end
+})
+
+-------------------------------------------------------------------------
+-- Tab: 其他
+-------------------------------------------------------------------------
+Tab_General:Button({
+    ["Title"] = "皮脚本",
+    ["Desc"] = "皮脚本",
+    ["Callback"] = function()
+        getgenv().XiaoPi="皮脚本QQ群1002100032" loadstring(game:HttpGet("https://raw.githubusercontent.com/xiaopi77/xiaopi77/main/QQ1002100032-Roblox-Pi-script.lua"))()
+    end
+})
+
+Tab_General:Button({
+    ["Title"] = "恐脚本",
+    ["Desc"] = "恐脚本",
+    ["Callback"] = function()
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/kongbaNB/9178/refs/heads/main/恐脚本.NB"))()
+    end
+})
