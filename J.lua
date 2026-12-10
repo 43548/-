@@ -266,7 +266,7 @@ local Tab_Notice = Window:Tab({
     ["Icon"] = "rbxassetid://6034684930"
     })
         
-Tab_General:Other({
+Tab_Other:Button({
     ["Title"] = "皮脚本",
     ["Desc"] = "皮脚本",
     ["Callback"] = function()
@@ -274,7 +274,7 @@ Tab_General:Other({
     end
 })
 
-Tab_General:Other({
+Tab_Other:Button({
     ["Title"] = "恐脚本",
     ["Desc"] = "恐脚本",
     ["Callback"] = function()
@@ -282,7 +282,7 @@ Tab_General:Other({
     end
 })
 
-Tab_General:Other({
+Tab_Other:Button({
     ["Title"] = "99夜",
     ["Desc"] = "99夜",
     ["Callback"] = function()
@@ -290,7 +290,7 @@ Tab_General:Other({
     end
 })
 
-Tab_General:Other({
+Tab_Other:Button({
     ["Title"] = "叶脚本",
     ["Desc"] = "叶脚本",
     ["Callback"] = function()
@@ -298,7 +298,7 @@ Tab_General:Other({
     end
 })
 
-Tab_General:Other({
+Tab_Other:Button({
     ["Title"] = "偷取动漫包",
     ["Desc"] = "偷取动漫包",
     ["Callback"] = function()
@@ -306,7 +306,7 @@ Tab_General:Other({
     end
 })
 
-Tab_General:Other({
+Tab_Other:Button({
     ["Title"] = "偷一个蛋",
     ["Desc"] = "偷一个蛋",
     ["Callback"] = function()
