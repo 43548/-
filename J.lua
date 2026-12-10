@@ -218,7 +218,7 @@ Tab_General:Button({
     ["Callback"] = function()
         -- 这是一个内嵌的音乐播放器UI
         local MusicScript = loadstring(game:HttpGet("https://github.com/DevSloPo/Auto/raw/main/Ware-obfuscated.lua"))()
-        local MusicUI = MusicScript:new("沙脚本 | 音乐")
+        local MusicUI = MusicScript:new("解脚本 | 音乐")
         
         local SearchTab = MusicUI:Tab("搜索")
         local SearchSection = SearchTab:section("搜索", true)
@@ -260,7 +260,7 @@ Tab_General:Button({
 -------------------------------------------------------------------------
 -- Tab: 其他（Other）
 -------------------------------------------------------------------------
-local Tab_Notice = Window:Tab({
+local Tab_Other = Window:Tab({
     ["Locked"] = false,
     ["Title"] = "其他",
     ["Icon"] = "rbxassetid://6034684930"
