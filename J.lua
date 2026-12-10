@@ -266,7 +266,7 @@ local Tab_Notice = Window:Tab({
     ["Icon"] = "rbxassetid://6034684930"
     })
         
-Tab_General:Button({
+Tab_General:Other({
     ["Title"] = "皮脚本",
     ["Desc"] = "皮脚本",
     ["Callback"] = function()
@@ -274,10 +274,42 @@ Tab_General:Button({
     end
 })
 
-Tab_General:Button({
+Tab_General:Other({
     ["Title"] = "恐脚本",
     ["Desc"] = "恐脚本",
     ["Callback"] = function()
         loadstring(game:HttpGet("https://raw.githubusercontent.com/kongbaNB/9178/refs/heads/main/恐脚本.NB"))()
+    end
+})
+
+Tab_General:Other({
+    ["Title"] = "99夜",
+    ["Desc"] = "99夜",
+    ["Callback"] = function()
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/ke9460394-dot/ugik/refs/heads/main/99%E5%A4%9C%E8%99%9A%E7%A9%BA.txt"))()
+    end
+})
+
+Tab_General:Other({
+    ["Title"] = "叶脚本",
+    ["Desc"] = "叶脚本",
+    ["Callback"] = function()
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/roblox-ye/QQ515966991/refs/heads/main/ROBLOX-CNVIP-XIAOYE.lua"))()))()
+    end
+})
+
+Tab_General:Other({
+    ["Title"] = "偷取动漫包",
+    ["Desc"] = "偷取动漫包",
+    ["Callback"] = function()
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/xivmcm/AnimePacksHub/main/main.lua"))()
+    end
+})
+
+Tab_General:Other({
+    ["Title"] = "偷一个蛋",
+    ["Desc"] = "偷一个蛋",
+    ["Callback"] = function()
+        loadstring(game:HttpGet("https://moondiety.com/loader"))()
     end
 })
