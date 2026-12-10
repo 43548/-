@@ -262,8 +262,9 @@ Tab_General:Button({
 -------------------------------------------------------------------------
 local Tab_Notice = Window:Tab({
     ["Locked"] = false,
-    ["Title"] = "公告",
+    ["Title"] = "其他",
     ["Icon"] = "rbxassetid://6034684930"
+    })
         
 Tab_General:Button({
     ["Title"] = "皮脚本",
