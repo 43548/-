@@ -211,52 +211,6 @@ Tab_General:Button({
     end
 })
 
--- 网易云音乐逻辑
-Tab_General:Button({
-    ["Title"] = "网易云",
-    ["Desc"] = "听音乐",
-    ["Callback"] = function()
-        -- 这是一个内嵌的音乐播放器UI
-        local MusicScript = loadstring(game:HttpGet("https://github.com/DevSloPo/Auto/raw/main/Ware-obfuscated.lua"))()
-        local MusicUI = MusicScript:new("解脚本 | 音乐")
-        
-        local SearchTab = MusicUI:Tab("搜索")
-        local SearchSection = SearchTab:section("搜索", true)
-        
-        local ResultTab = MusicUI:Tab("数量")
-        local ResultSection = ResultTab:section("结果", true)
-        local ResultLabel = ResultSection:Label("搜索结果数量: 0")
-
-        SearchSection:Textbox("请输入歌曲名称", "", "输入歌曲名称后按回车", function(input)
-            local songName = input[1] -- 假设输入框返回table
-            local encodedName = HttpService:UrlEncode(songName)
-            local url = "https://music.163.com/api/search/get?s=" .. encodedName .. "&type=1&limit=100"
-            
-            local response = game:HttpGet(url)
-            local data = HttpService:JSONDecode(response)
-            
-            ResultSection:Label("当前搜索: " .. songName)
-            
-            if data and data.result and data.result.songs then
-                local songs = data.result.songs
-                if #songs > 0 then
-                   -- 原代码逻辑似乎在此中断，这里应该有播放逻辑，但原始代码未包含完整播放部分
-                   print("找到歌曲: " .. #songs .. "首")
-                   ResultLabel:Set("搜索结果数量: " .. #songs)
-                else
-                   print("未找到相关歌曲")
-                   ResultLabel:Set("搜索结果数量: 0")
-                end
-            else
-                print("API请求失败")
-            end
-        end)
-        -- 占位按钮
-        SearchSection:Button("开始播放音乐", function() print("没有歌曲可播放") end)
-        SearchSection:Button("停止播放音乐", function() print("没有正在播放的歌曲") end)
-    end
-})
-
 -------------------------------------------------------------------------
 -- Tab: 其他（Other）
 -------------------------------------------------------------------------
@@ -283,33 +237,9 @@ Tab_Other:Button({
 })
 
 Tab_Other:Button({
-    ["Title"] = "99夜",
-    ["Desc"] = "99夜",
-    ["Callback"] = function()
-        loadstring(game:HttpGet("https://raw.githubusercontent.com/ke9460394-dot/ugik/refs/heads/main/99%E5%A4%9C%E8%99%9A%E7%A9%BA.txt"))()
-    end
-})
-
-Tab_Other:Button({
     ["Title"] = "叶脚本",
     ["Desc"] = "叶脚本",
     ["Callback"] = function()
-        loadstring(game:HttpGet("https://raw.githubusercontent.com/roblox-ye/QQ515966991/refs/heads/main/ROBLOX-CNVIP-XIAOYE.lua"))()))()
-    end
-})
-
-Tab_Other:Button({
-    ["Title"] = "偷取动漫包",
-    ["Desc"] = "偷取动漫包",
-    ["Callback"] = function()
-        loadstring(game:HttpGet("https://raw.githubusercontent.com/xivmcm/AnimePacksHub/main/main.lua"))()
-    end
-})
-
-Tab_Other:Button({
-    ["Title"] = "偷一个蛋",
-    ["Desc"] = "偷一个蛋",
-    ["Callback"] = function()
-        loadstring(game:HttpGet("https://moondiety.com/loader"))()
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/roblox-ye/QQ515966991/refs/heads/main/ROBLOX-CNVIP-XIAOYE.lua"))()
     end
 })
