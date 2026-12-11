@@ -243,6 +243,30 @@ Tab_Other:Button({
         loadstring(game:HttpGet("https://raw.githubusercontent.com/roblox-ye/QQ515966991/refs/heads/main/ROBLOX-CNVIP-XIAOYE.lua"))()
     end
 })
+
+Tab_Other:Button({
+    ["Title"] = "XK脚本",
+    ["Desc"] = "XK脚本",
+    ["Callback"] = function()
+        loadstring("\108\111\97\100\115\116\114\105\110\103\40\103\97\109\101\58\72\116\116\112\71\101\116\40\34\104\116\116\112\115\58\47\47\114\97\119\46\103\105\116\104\117\98\117\115\101\114\99\111\110\116\101\110\116\46\99\111\109\47\66\73\78\106\105\97\111\98\122\120\54\47\66\73\78\106\105\97\111\47\109\97\105\110\47\88\75\46\84\88\84\34\41\41\40\41\10"))()
+    end
+})
+
+Tab_Other:Button({
+    ["Title"] = "云脚本",
+    ["Desc"] = "云脚本",
+    ["Callback"] = function()
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/XiaoYunCN/LOL/main/%E4%BA%91%E8%84%9A%E6%9C%ACCloud%20script.lua", true))()
+    end
+})
+
+Tab_Other:Button({
+    ["Title"] = "黑白脚本",
+    ["Desc"] = "黑白脚本",
+    ["Callback"] = function()
+        loadstring(game:HttpGet('https://raw.githubusercontent.com/tfcygvunbind/Apple/main/黑白脚本加载器"))()
+    end
+})
 -------------------------------------------------------------------------
 -- Tab: 99夜 (99 Nights)
 -------------------------------------------------------------------------
