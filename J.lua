@@ -243,3 +243,17 @@ Tab_Other:Button({
         loadstring(game:HttpGet("https://raw.githubusercontent.com/roblox-ye/QQ515966991/refs/heads/main/ROBLOX-CNVIP-XIAOYE.lua"))()
     end
 })
+-------------------------------------------------------------------------
+-- Tab: 99夜 (99 Nights)
+-------------------------------------------------------------------------
+local Tab_99 Nights = Window:Tab({
+    ["Locked"] = false,
+    ["Title"] = "99夜",
+
+        Tab_99 Nights:Button({
+    ["Title"] = "虚空汉化",
+    ["Desc"] = "好用到爆",
+    ["Callback"] = function()
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/ke9460394-dot/ugik/refs/heads/main/99%E5%A4%9C%E8%99%9A%E7%A9%BA.txt"))()
+    end
+})
