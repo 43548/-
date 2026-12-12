@@ -169,8 +169,8 @@ Tab_General:Button({
     end
 })
 
-Tab_General:Button({
-    ["Title"] = "穿墙(可关闭)",
+Tab_General:Toggle({
+    ["Title"] = "穿墙",
     ["Desc"] = "穿墙",
     ["Callback"] = function()
         loadstring(game:HttpGet("https://raw.githubusercontent.com/TtmScripter/OtherScript/main/Noclip"))()
@@ -193,7 +193,7 @@ Tab_General:Button({
     end
 })
 
-Tab_General:Button({
+Tab_General:Toggle({
     ["Title"] = "飞檐走壁",
     ["Desc"] = "飞起来",
     ["Callback"] = function()
@@ -201,7 +201,7 @@ Tab_General:Button({
     end
 })
 
-Tab_General:Button({
+Tab_General:Toggle({
     ["Title"] = "无限跳",
     ["Desc"] = "无限跳",
     ["Callback"] = function()
