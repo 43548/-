@@ -34,6 +34,7 @@ local Tab_Notice = Window:Tab({
 Tab_Notice:Section({
     TextSize = 17,
     ["Title"] = "作者QQ1814947817 QQ群772490407",
+    ["Icon"] = "rbxassetid://8126977772",
     TextXAlignment = "Left",
 })
 
@@ -43,6 +44,7 @@ Tab_Notice:Section({
 local Tab_General = Window:Tab({
     ["Locked"] = false,
     ["Title"] = "通用",
+    ["Icon"] = "rbxassetid://8126977772",
 })
 
 Tab_General:Slider({
@@ -214,6 +216,7 @@ Tab_General:Button({
 local Tab_Other = Window:Tab({
     ["Locked"] = false,
     ["Title"] = "其他",
+    ["Icon"] = "rbxassetid://8126977772",
     })
         
 Tab_Other:Button({
