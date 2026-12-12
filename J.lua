@@ -17,7 +17,7 @@ local Library = loadstring(game:HttpGet(UI_Library_URL))()
 -- 创建窗口
 local Window = Library:CreateWindow({
     ["Folder"] = "MyTestHub",
-    ["Title"] = "解脚本",
+    ["Title"] = "☆Jx",
     ["Author"] = "wind ui",
     ["Icon"] = "rbxassetid://7734068321",
     HideSearchBar = false,
@@ -29,7 +29,6 @@ local Window = Library:CreateWindow({
 local Tab_Notice = Window:Tab({
     ["Locked"] = false,
     ["Title"] = "公告",
-    ["Icon"] = "rbxassetid://115466270141583",
 })
 
 Tab_Notice:Section({
@@ -44,7 +43,6 @@ Tab_Notice:Section({
 local Tab_General = Window:Tab({
     ["Locked"] = false,
     ["Title"] = "通用",
-    ["Icon"] = "rbxassetid://18520370419",
 })
 
 Tab_General:Slider({
@@ -217,7 +215,6 @@ Tab_General:Button({
 local Tab_Other = Window:Tab({
     ["Locked"] = false,
     ["Title"] = "其他",
-    ["Icon"] = "rbxassetid://6034684930"
     })
         
 Tab_Other:Button({
@@ -241,14 +238,6 @@ Tab_Other:Button({
     ["Desc"] = "叶脚本",
     ["Callback"] = function()
         loadstring(game:HttpGet("https://raw.githubusercontent.com/roblox-ye/QQ515966991/refs/heads/main/ROBLOX-CNVIP-XIAOYE.lua"))()
-    end
-})
-
-Tab_Other:Button({
-    ["Title"] = "XK脚本",
-    ["Desc"] = "XK脚本",
-    ["Callback"] = function()
-        loadstring("\108\111\97\100\115\116\114\105\110\103\40\103\97\109\101\58\72\116\116\112\71\101\116\40\34\104\116\116\112\115\58\47\47\114\97\119\46\103\105\116\104\117\98\117\115\101\114\99\111\110\116\101\110\116\46\99\111\109\47\66\73\78\106\105\97\111\98\122\120\54\47\66\73\78\106\105\97\111\47\109\97\105\110\47\88\75\46\84\88\84\34\41\41\40\41\10"))()
     end
 })
 
