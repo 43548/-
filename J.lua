@@ -259,11 +259,3 @@ Tab_Other:Button({
         loadstring(game:HttpGet("https://raw.githubusercontent.com/XiaoYunCN/LOL/main/%E4%BA%91%E8%84%9A%E6%9C%ACCloud%20script.lua", true))()
     end
 })
-
-Tab_Other:Button({
-    ["Title"] = "黑白脚本",
-    ["Desc"] = "黑白脚本",
-    ["Callback"] = function()
-        loadstring(game:HttpGet('https://raw.githubusercontent.com/tfcygvunbind/Apple/main/黑白脚本加载器"))()
-    end
-})
