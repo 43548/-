@@ -259,3 +259,35 @@ Tab_Other:Button({
         TX = "TX Script"Script = "全自动翻译"loadstring(game:HttpGet("https://raw.githubusercontent.com/JsYb666/Item/refs/heads/main/Auto-language"))()
     end
 })
+
+Tab_Other:Button({
+    ["Title"] = "猫脚本",
+    ["Desc"] = "猫脚本",
+    ["Callback"] = function()
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/maotiandi/Cat-script/refs/heads/main/Cat%20script.lua"))()
+    end
+})
+-------------------------------------------------------------------------
+-- Tab: 黑暗欺骗 (Dark Deception)
+-------------------------------------------------------------------------
+local Tab_Dark Deception= Window:Tab({
+    ["Locked"] = false,
+    ["Title"] = "黑暗欺骗",
+    ["Icon"] = "rbxassetid://8126977772",
+    })
+
+Tab_Dark Deception:Button({
+    ["Title"] = "①",
+    ["Desc"] = "有卡密",
+    ["Callback"] = function()
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/kdkdirjrne/Vgxmod-Hub/refs/heads/main/Loader.lua"))()
+    end
+})
+
+Tab_Dark Deception:Button({
+    ["Title"] = "②",
+    ["Desc"] = "无卡密",
+    ["Callback"] = function()
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/Killerjeremy07/KillerHub-Hunted-Dark-Deception/refs/heads/main/obfuscated_huntedhub.lua"))()
+    end
+})
