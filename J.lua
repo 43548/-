@@ -17,8 +17,8 @@ local Library = loadstring(game:HttpGet(UI_Library_URL))()
 -- 创建窗口
 local Window = Library:CreateWindow({
     ["Folder"] = "MyTestHub",
-    ["Title"] = "☆Jx",
-    ["Author"] = "wind ui",
+    ["Title"] = "JX脚本",
+    ["Author"] = "永久公益",
     ["Icon"] = "rbxassetid://7734068321",
     HideSearchBar = false,
 })
