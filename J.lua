@@ -151,7 +151,7 @@ local Window = Library:CreateWindow({
 local Tab_Notice = Window:Tab({
     ["Locked"] = false,
     ["Title"] = "公告",
-    ["Icon"] = "rbxassetid://8126977772",
+    ["Icon"] = "rbxassetid://6031075937",
 })
 
 Tab_Notice:Paragraph({
@@ -175,7 +175,7 @@ WindUI:Notify({
 local Tab_General = Window:Tab({
     ["Locked"] = false,
     ["Title"] = "通用",
-    ["Icon"] = "rbxassetid://8126977772",
+    ["Icon"] = "rbxassetid://6035047409",
 })
 
 Tab_General:Slider({
@@ -347,7 +347,7 @@ Tab_General:Button({
 local Tab_Other = Window:Tab({
     ["Locked"] = false,
     ["Title"] = "其他",
-    ["Icon"] = "rbxassetid://8126977772",
+    ["Icon"] = "rbxassetid://6031075952",
     })
         
 Tab_Other:Button({
