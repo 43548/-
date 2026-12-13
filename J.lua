@@ -32,13 +32,18 @@ local Tab_Notice = Window:Tab({
     ["Icon"] = "rbxassetid://8126977772",
 })
 
-Tab_Notice:Section({
+Tab_Notice:Paragraph({
     TextSize = 17,
     ["Title"] = "作者QQ1814947817 QQ群772490407",
     ["Icon"] = "rbxassetid://8126977772",
     TextXAlignment = "Left",
 })
 
+Tabs.NotifyTab:Paragraph({
+    Title = "公告",
+    Desc = "欢迎使用我制作的脚本！\n\n制作人：无解\n\n脚本完全免费，禁止倒卖！",
+    Color = "Black",
+})
 -------------------------------------------------------------------------
 -- Tab: 通用 (General)
 -------------------------------------------------------------------------
