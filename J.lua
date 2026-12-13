@@ -292,6 +292,7 @@ Tab_General:Toggle({
         end
     end
 })
+
 Tab_General:Slider({
     ["Title"] = "超广角设置",
     ["Step"] = 1,
