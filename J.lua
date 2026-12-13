@@ -239,27 +239,52 @@ Tab_General:Slider({
 Tab_General:Toggle({
     ["Title"] = "穿墙",
     ["Desc"] = "穿墙",
-    ["Callback"] = function()
-        loadstring(game:HttpGet("https://raw.githubusercontent.com/TtmScripter/OtherScript/main/Noclip"))()
-    end
-})
-
-Tab_General:Toggle({
-    ["Title"] = "飞檐走壁",
-    ["Desc"] = "飞起来",
-    ["Callback"] = function()
-        loadstring(game:HttpGet("https://pastebin.com/raw/zXk4Rq2r"))()
+    ["Callback"] = function(Value)
+        if Value then
+            if _G.__noclipConn then _G.__noclipConn:Disconnect() end
+            _G.__noclipConn = game:GetService("RunService").Stepped:Connect(function()
+                local char = game.Players.LocalPlayer.Character
+                if not char then return end
+                for _, part in ipairs(char:GetDescendants()) do
+                    if part:IsA("BasePart") then part.CanCollide = false end
+                end
+            end)
+        else
+            if _G.__noclipConn then
+                _G.__noclipConn:Disconnect()
+                _G.__noclipConn = nil
+            end
+            local char = game.Players.LocalPlayer.Character
+            if char then
+                for _, part in ipairs(char:GetDescendants()) do
+                    if part:IsA("BasePart") then part.CanCollide = true end
+                end
+            end
+        end
     end
 })
 
 Tab_General:Toggle({
     ["Title"] = "无限跳",
     ["Desc"] = "无限跳",
-    ["Callback"] = function()
-        loadstring(game:HttpGet("https://pastebin.com/raw/V5PQy3y0", true))()
+    ["Callback"] = function(Value)
+        if Value then
+            if _G.__infJumpConn then _G.__infJumpConn:Disconnect() end
+            _G.__infJumpConn = game:GetService("UserInputService").JumpRequest:Connect(function()
+                local char = game.Players.LocalPlayer.Character
+                local hum = char and char:FindFirstChildOfClass("Humanoid")
+                if hum then
+                    hum:ChangeState(Enum.HumanoidStateType.Jumping)
+                end
+            end)
+        else
+            if _G.__infJumpConn then
+                _G.__infJumpConn:Disconnect()
+                _G.__infJumpConn = nil
+            end
+        end
     end
 })
-
 -- FPS 显示逻辑
 Tab_General:Button({
     ["Title"] = "帧率显示",
