@@ -24,11 +24,11 @@ local Window = Library:CreateWindow({
 })
 
 -------------------------------------------------------------------------
--- Tab: 通知 (Notice)
+-- Tab: 公告 (Notice)
 -------------------------------------------------------------------------
 local Tab_Notice = Window:Tab({
     ["Locked"] = false,
-    ["Title"] = "通知",
+    ["Title"] = "公告",
     ["Icon"] = "rbxassetid://7734068321",
 })
 
@@ -407,12 +407,3 @@ Tab_Secondary:Button({
     ["Callback"] = function()
         loadstring(game:HttpGet("https://pastefy.app/SxhPVOyM/raw"))()
 end)
-
--------------------------------------------------------------------------
--- Tab: 其他 (Other)
--------------------------------------------------------------------------    
-Tab_Other:Button({
-    ["Title"] = "TX翻译",
-    ["Desc"] = "翻译",
-    ["Callback"] = function()
-         TX = "TX Script"Script = "全自动翻译"loadstring(game:HttpGet("https://raw.githubusercontent.com/JsYb666/Item/refs/heads/main/Auto-language"))()
