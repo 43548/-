@@ -32,13 +32,13 @@ local Tab_Notice = Window:Tab({
     ["Icon"] = "rbxassetid://8126977772",
 })
 
-WindUI:Notify({
-    Title = "无解制作",
-    Content = "Q群772490407",
-    Icon = "image",
-    Duration = 4,
-    Background = "rbxassetid://8126977772"
+Tab_Notice:Section({
+    TextSize = 17,
+    ["Title"] = "作者QQ1814947817 QQ群772490407",
+    ["Icon"] = "rbxassetid://8126977772",
+    TextXAlignment = "Left",
 })
+
 -------------------------------------------------------------------------
 -- Tab: 通用 (General)
 -------------------------------------------------------------------------
@@ -266,4 +266,12 @@ Tab_Other:Button({
     ["Callback"] = function()
         loadstring(game:HttpGet("https://raw.githubusercontent.com/maotiandi/Cat-script/refs/heads/main/Cat%20script.lua"))()
     end
+})
+
+WindUI:Notify({
+    Title = "无解制作",
+    Content = "Q群772490407",
+    Icon = "image",
+    Duration = 4,
+    Background = "rbxassetid://8126977772"
 })
