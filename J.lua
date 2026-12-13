@@ -226,6 +226,17 @@ Tab_General:Slider({
     end
 })
 
+-- ==========================================
+-- 极简飞行 (WASD控制，悬停不掉落)
+-- ==========================================
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local LocalPlayer = game:GetService("Players").LocalPlayer
+
+local FlySpeed = 50
+local isFlying = false
+
+-- 1. 调节速度的滑块
 Tab_General:Slider({
     ["Title"] = "飞行速度",
     ["Min"] = 16,
@@ -238,8 +249,8 @@ Tab_General:Slider({
 
 -- 2. 飞行开关
 Tab_General:Toggle({
-    ["Title"] = "飞行",
-    ["Desc"] = "飞行",
+    ["Title"] = "开启飞行",
+    ["Desc"] = "开启后自动悬空，用WASD随视角飞行",
     ["Default"] = false,
     ["Callback"] = function(Value)
         isFlying = Value
