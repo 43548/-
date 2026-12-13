@@ -23,6 +23,14 @@ local Window = Library:CreateWindow({
     HideSearchBar = false,
 })
 
+WindUI:Notify({
+    Title = "无解制作",
+    Content = "Q群772490407",
+    Icon = "image",
+    Duration = 4,
+    Background = "rbxassetid://8126977772"
+})
+
 -------------------------------------------------------------------------
 -- Tab: 公告 (Announcements)
 -------------------------------------------------------------------------
@@ -39,11 +47,6 @@ Tab_Notice:Paragraph({
     TextXAlignment = "Left",
 })
 
-Tabs.NotifyTab:Paragraph({
-    Title = "公告",
-    Desc = "欢迎使用我制作的脚本！\n\n制作人：无解\n\n脚本完全免费，禁止倒卖！",
-    Color = "Black",
-})
 -------------------------------------------------------------------------
 -- Tab: 通用 (General)
 -------------------------------------------------------------------------
@@ -271,12 +274,4 @@ Tab_Other:Button({
     ["Callback"] = function()
         loadstring(game:HttpGet("https://raw.githubusercontent.com/maotiandi/Cat-script/refs/heads/main/Cat%20script.lua"))()
     end
-})
-
-WindUI:Notify({
-    Title = "无解制作",
-    Content = "Q群772490407",
-    Icon = "image",
-    Duration = 4,
-    Background = "rbxassetid://8126977772"
 })
