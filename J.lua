@@ -39,15 +39,15 @@ Tab_Notice:Section({
 })
 
 -------------------------------------------------------------------------
--- Tab: 主要 (Mainly)
+-- Tab: 通用 (General)
 -------------------------------------------------------------------------
-local Tab_Mainly = Window:Tab({
+local Tab_General = Window:Tab({
     ["Locked"] = false,
-    ["Title"] = "主要",
+    ["Title"] = "通用",
     ["Icon"] = "rbxassetid://7734068321",
 })
 
-Tab_Mainly:Slider({
+Tab_General:Slider({
     ["Title"] = "速度",
     ["Step"] = 1,
     ["Value"] = { Min = 16, Default = 16, Max = 1000 },
@@ -60,7 +60,7 @@ Tab_Mainly:Slider({
     end
 })
 
-Tab_Mainly:Slider({
+Tab_General:Slider({
     ["Title"] = "跳跃",
     ["Step"] = 1,
     ["Value"] = { Min = 50, Default = 50, Max = 200 },
@@ -72,7 +72,7 @@ Tab_Mainly:Slider({
     end
 })
 
-Tab_Mainly:Slider({
+Tab_General:Slider({
     ["Title"] = "头部",
     ["Step"] = 0.1,
     ["Value"] = { Min = 0.5, Default = 1, Max = 100 },
@@ -85,7 +85,7 @@ Tab_Mainly:Slider({
     end
 })
 
-Tab_Mainly:Slider({
+Tab_General:Slider({
     ["Title"] = "重力",
     ["Step"] = 1,
     ["Value"] = { Min = 0, Default = 196.2, Max = 196.2 },
@@ -95,7 +95,7 @@ Tab_Mainly:Slider({
     end
 })
 
-Tab_Mainly:Slider({
+Tab_General:Slider({
     ["Title"] = "广角",
     ["Step"] = 1,
     ["Value"] = { Min = 20, Default = 70, Max = 120 },
@@ -105,16 +105,7 @@ Tab_Mainly:Slider({
     end
 })
 
--------------------------------------------------------------------------
--- Tab: 次要 (Secondary)
--------------------------------------------------------------------------
-local Tab_Secondary = Window:Tab({
-    ["Locked"] = false,
-    ["Title"] = "主要",
-    ["Icon"] = "rbxassetid://7734068321",
-})
-
-Tab_Secondary:Toggle({
+Tab_General:Toggle({
     ["Title"] = "穿墙",
     ["Desc"] = "穿墙",
     ["Callback"] = function(Value)
@@ -142,7 +133,7 @@ Tab_Secondary:Toggle({
     end
 })
 
-Tab_Secondary:Toggle({
+Tab_General:Toggle({
     ["Title"] = "无限跳",
     ["Desc"] = "无限跳",
     ["Callback"] = function(Value)
@@ -164,7 +155,7 @@ Tab_Secondary:Toggle({
     end
 })
 
-Tab_Secondary:Toggle({
+Tab_General:Toggle({
     ["Title"] = "透视",
     ["Desc"] = "方框+名称+距离+高亮",
     ["Callback"] = function(Value)
@@ -401,7 +392,7 @@ Tab_General:Button({
     end
 })
 
-Tab_Secondary:Button({
+Tab_General:Button({
     ["Title"] = "无限R币",
     ["Desc"] = "无限R币",
     ["Callback"] = function()
