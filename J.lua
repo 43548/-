@@ -23,14 +23,6 @@ local Window = Library:CreateWindow({
     HideSearchBar = false,
 })
 
-WindUI:Notify({
-    Title = "无解制作",
-    Content = "Q群772490407",
-    Icon = "image",
-    Duration = 4,
-    Background = "rbxassetid://8126977772"
-})
-
 -------------------------------------------------------------------------
 -- Tab: 公告 (Announcements)
 -------------------------------------------------------------------------
@@ -45,6 +37,14 @@ Tab_Notice:Paragraph({
     ["Title"] = "作者QQ1814947817 QQ群772490407",
     ["Icon"] = "rbxassetid://8126977772",
     TextXAlignment = "Left",
+})
+
+WindUI:Notify({
+    Title = "无解制作",
+    Content = "Q群772490407",
+    Icon = "image",
+    Duration = 4,
+    Background = "rbxassetid://8126977772"
 })
 
 -------------------------------------------------------------------------
