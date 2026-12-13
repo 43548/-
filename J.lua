@@ -227,6 +227,72 @@ Tab_General:Slider({
 })
 
 Tab_General:Slider({
+    ["Title"] = "飞行速度",
+    ["Min"] = 16,
+    ["Max"] = 300,
+    ["Default"] = 50,
+    ["Callback"] = function(Value)
+        FlySpeed = Value
+    end
+})
+
+-- 2. 飞行开关
+Tab_General:Toggle({
+    ["Title"] = "飞行",
+    ["Desc"] = "飞行",
+    ["Default"] = false,
+    ["Callback"] = function(Value)
+        isFlying = Value
+        local char = LocalPlayer.Character
+        local hrp = char and char:FindFirstChild("HumanoidRootPart")
+        local hum = char and char:FindFirstChild("Humanoid")
+        if not hrp or not hum then return end
+
+        if isFlying then
+            hum.PlatformStand = true -- 关闭物理重力
+            
+            local bv = Instance.new("BodyVelocity")
+            bv.Name = "JX_FlyVelocity"
+            bv.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+            bv.Velocity = Vector3.new(0, 0, 0)
+            bv.Parent = hrp
+            
+            getgenv().JX_FlyConn = RunService.RenderStepped:Connect(function()
+                if not isFlying or not char.Parent then return end
+                
+                local cam = workspace.CurrentCamera
+                local moveDir = Vector3.zero
+                
+                -- 只抓取前后左右
+                if UserInputService:IsKeyDown(Enum.KeyCode.W) then moveDir += cam.CFrame.LookVector end
+                if UserInputService:IsKeyDown(Enum.KeyCode.S) then moveDir -= cam.CFrame.LookVector end
+                if UserInputService:IsKeyDown(Enum.KeyCode.A) then moveDir -= cam.CFrame.RightVector end
+                if UserInputService:IsKeyDown(Enum.KeyCode.D) then moveDir += cam.CFrame.RightVector end
+                
+                -- 如果你想要按住空格也能往上飞一点，可以保留这行；不想要就删掉
+                if UserInputService:IsKeyDown(Enum.KeyCode.Space) then moveDir += Vector3.new(0, 1, 0) end
+                
+                if moveDir.Magnitude > 0 then
+                    -- 顺着镜头方向飞
+                    bv.Velocity = moveDir.Unit * FlySpeed
+                else
+                    -- 松手就悬停
+                    bv.Velocity = Vector3.new(0, 0, 0)
+                end
+            end)
+        else
+            hum.PlatformStand = false
+            local bv = hrp:FindFirstChild("JX_FlyVelocity")
+            if bv then bv:Destroy() end
+            
+            if getgenv().JX_FlyConn then
+                getgenv().JX_FlyConn:Disconnect()
+                getgenv().JX_FlyConn = nil
+            end
+        end
+    end
+})
+Tab_General:Slider({
     ["Title"] = "超广角设置",
     ["Step"] = 1,
     ["Value"] = { Min = 20, Default = 70, Max = 120 },
