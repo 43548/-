@@ -209,12 +209,23 @@ local Tab_Function = Window:Tab({
 
 -- ============================================================
 -- 黑暗欺骗三功能：自动碎片 / 传送到戒指 / 传送到传送门
+-- 自动碎片已加速 + 直接传送到碎片坐标 + 戒指/传送门改为按钮
 -- ============================================================
 do
     local DarkState = {
         AutoShard = false,
         Token = 0,
+        Cache = {},
+        LastScan = -math.huge,
+        LastEmptyScan = -math.huge,
     }
+
+    -- ↓↓↓ 速度参数，按需微调
+    local LOOP_WAIT  = 0.02   -- 每轮循环间隔，0 = 每帧（最快）
+    local SCAN_EVERY = 0.35   -- 全量重扫 Workspace 的间隔
+    local EMPTY_SCAN = 0.10   -- 缓存里没目标时的 rebuild 冷却
+    local TP_OFFSET  = 0      -- 直接传送到碎片坐标，不再抬高
+    -- ↑↑↑
 
     local function GetRoot()
         local char = LocalPlayer.Character
@@ -251,41 +262,75 @@ do
         return false
     end
 
-    local function FindNearest(includeList, excludeList)
+    local function TeleportTo(obj, yOffset)
+        local root = GetRoot()
+        if not root or not obj then return false end
+        local pos = GetTargetPos(obj)
+        if not pos then return false end
+        local ok = pcall(function()
+            root.CFrame = CFrame.new(pos + Vector3.new(0, yOffset or 3, 0))
+        end)
+        return ok
+    end
+
+    -- 低频：全量扫描，把通过名称筛选的碎片缓存下来
+    local function RebuildCache(includeList, excludeList)
+        local list = {}
+        for _, obj in ipairs(Workspace:GetDescendants()) do
+            if (obj:IsA("BasePart") or obj:IsA("Model"))
+                and obj ~= LocalPlayer.Character
+                and not obj:IsDescendantOf(LocalPlayer.Character)
+                and MatchNames(obj, includeList, excludeList)
+                and GetTargetPos(obj) then
+                list[#list + 1] = obj
+            end
+        end
+        DarkState.Cache = list
+        local now = os.clock()
+        DarkState.LastScan = now
+        DarkState.LastEmptyScan = now
+    end
+
+    -- 高频：只在缓存里找最近，用平方距离省掉开方
+    local function FindNearestShard()
         local root = GetRoot()
         if not root then return nil end
-        local origin = root.Position
-        local best, bestDist = nil, math.huge
-
-        for _, obj in ipairs(Workspace:GetDescendants()) do
-            if obj:IsA("BasePart") or obj:IsA("Model") then
-                if obj ~= LocalPlayer.Character and not obj:IsDescendantOf(LocalPlayer.Character) then
-                    if MatchNames(obj, includeList, excludeList) then
-                        local pos = GetTargetPos(obj)
-                        if pos then
-                            local d = (pos - origin).Magnitude
-                            if d < bestDist then
-                                bestDist = d
-                                best = obj
-                            end
-                        end
-                    end
+        local o = root.Position
+        local ox, oy, oz = o.X, o.Y, o.Z
+        local best, bestSq = nil, math.huge
+        for i = 1, #DarkState.Cache do
+            local obj = DarkState.Cache[i]
+            if obj:IsDescendantOf(Workspace) then
+                local p = GetTargetPos(obj)
+                if p then
+                    local dx, dy, dz = p.X - ox, p.Y - oy, p.Z - oz
+                    local sq = dx*dx + dy*dy + dz*dz
+                    if sq < bestSq then bestSq, best = sq, obj end
                 end
             end
         end
         return best
     end
 
-    local function TeleportTo(obj, yOffset)
+    -- 一次性功能（戒指 / 传送门）沿用原来的全量查找
+    local function FindNearest(includeList, excludeList)
         local root = GetRoot()
-        if not root or not obj then return false end
-        local pos = GetTargetPos(obj)
-        if not pos then return false end
-        local target = pos + Vector3.new(0, yOffset or 3, 0)
-        local ok = pcall(function()
-            root.CFrame = CFrame.new(target)
-        end)
-        return ok
+        if not root then return nil end
+        local origin = root.Position
+        local best, bestDist = nil, math.huge
+        for _, obj in ipairs(Workspace:GetDescendants()) do
+            if (obj:IsA("BasePart") or obj:IsA("Model"))
+                and obj ~= LocalPlayer.Character
+                and not obj:IsDescendantOf(LocalPlayer.Character)
+                and MatchNames(obj, includeList, excludeList) then
+                local pos = GetTargetPos(obj)
+                if pos then
+                    local d = (pos - origin).Magnitude
+                    if d < bestDist then bestDist, best = d, obj end
+                end
+            end
+        end
+        return best
     end
 
     local SHARD_IN = { "shard", "crystal", "fragment" }
@@ -294,15 +339,13 @@ do
         "altar", "portal", "exit", "door", "gate",
         "速度", "眩晕", "戒指", "传送门"
     }
-
     local RING_IN = { "ring", "returnring", "teleportring" }
     local RING_OUT = { "shard", "speed", "stun", "orb", "shop", "portal", "exit", "door" }
-
-    local PORTAL_IN = { "portal", "exit", "finish", "teleport", "enddoor" }
+    local PORTAL_IN = { "portal", "exit", "finish", "teleport", "door", "gate", "enddoor" }
     local PORTAL_OUT = { "shard", "ring", "orb", "shop", "stun", "speed" }
 
-    -- 1. 自动收集最近的碎片（可开关循环）
-    Tab_Function:Toggle({
+    -- 1. 自动收集最近的碎片（可开关循环，已加速）
+    Tab_General:Toggle({
         ["Title"] = "自动收集碎片（黑暗欺骗）",
         ["Desc"] = "传送到最近碎片，排除速度球/眩晕球/戒指/传送门",
         ["Callback"] = function(Enabled)
@@ -311,25 +354,33 @@ do
             local myToken = DarkState.Token
             if not Enabled then return end
 
+            RebuildCache(SHARD_IN, SHARD_OUT)
             task.spawn(function()
                 while DarkState.AutoShard and DarkState.Token == myToken do
-                    local shard = FindNearest(SHARD_IN, SHARD_OUT)
-                    if shard then
-                        TeleportTo(shard, 2.5)
-                        task.wait(0.08)
+                    if os.clock() - DarkState.LastScan >= SCAN_EVERY then
+                        RebuildCache(SHARD_IN, SHARD_OUT)
                     end
-                    task.wait(0.3)
+                    local shard = FindNearestShard()
+                    if shard then
+                        TeleportTo(shard, TP_OFFSET)
+                    elseif os.clock() - DarkState.LastEmptyScan >= EMPTY_SCAN then
+                        RebuildCache(SHARD_IN, SHARD_OUT)
+                    end
+                    if LOOP_WAIT > 0 then
+                        task.wait(LOOP_WAIT)
+                    else
+                        task.wait()
+                    end
                 end
             end)
         end
     })
 
-    -- 2. 传送到戒指
-    Tab_Function:Toggle({
+    -- 2. 传送到戒指（按钮，点一下传一次）
+    Tab_General:Button({
         ["Title"] = "传送到戒指",
-        ["Desc"] = "开启时传送到最近的戒指位置",
-        ["Callback"] = function(Enabled)
-            if not Enabled then return end
+        ["Desc"] = "点击传送到最近的戒指位置",
+        ["Callback"] = function()
             local ring = FindNearest(RING_IN, RING_OUT)
             if ring then
                 TeleportTo(ring, 3)
@@ -339,12 +390,11 @@ do
         end
     })
 
-    -- 3. 传送到传送门
-    Tab_Function:Toggle({
+    -- 3. 传送到传送门（按钮，点一下传一次）
+    Tab_General:Button({
         ["Title"] = "传送到传送门",
-        ["Desc"] = "开启时传送到最近的传送门/出口位置",
-        ["Callback"] = function(Enabled)
-            if not Enabled then return end
+        ["Desc"] = "点击传送到最近的传送门/出口位置",
+        ["Callback"] = function()
             local portal = FindNearest(PORTAL_IN, PORTAL_OUT)
             if portal then
                 TeleportTo(portal, 3)
@@ -354,19 +404,3 @@ do
         end
     })
 end
-
--- 蓝色边框
-task.spawn(function()
-    for i = 1, 30 do
-        task.wait(0.1)
-        local main = FindMainContainer()
-        if main then
-            local stroke = Instance.new("UIStroke")
-            stroke.Name = "JX_BlueBorder"
-            stroke.Color = Color3.fromRGB(0, 170, 255)
-            stroke.Thickness = 1.5
-            stroke.Parent = main
-            break
-        end
-    end
-end)
