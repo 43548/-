@@ -197,7 +197,9 @@ local function CopyText(text)
     if fn then
         pcall(fn, text)
     end
-----------------------------------------------------------------------
+end
+
+-------------------------------------------------------------------------
 -- Tab: 功能
 -------------------------------------------------------------------------
 local Tab_Function = Window:Tab({
@@ -296,11 +298,11 @@ do
     local RING_IN = { "ring", "returnring", "teleportring" }
     local RING_OUT = { "shard", "speed", "stun", "orb", "shop", "portal", "exit", "door" }
 
-    local PORTAL_IN = { "portal", "exit", "finish", "teleport", "door", "gate", "enddoor" }
+    local PORTAL_IN = { "portal", "exit", "finish", "teleport", "enddoor" }
     local PORTAL_OUT = { "shard", "ring", "orb", "shop", "stun", "speed" }
 
     -- 1. 自动收集最近的碎片（可开关循环）
-    Tab_General:Toggle({
+    Tab_Function:Toggle({
         ["Title"] = "自动收集碎片（黑暗欺骗）",
         ["Desc"] = "传送到最近碎片，排除速度球/眩晕球/戒指/传送门",
         ["Callback"] = function(Enabled)
@@ -322,8 +324,8 @@ do
         end
     })
 
-    -- 2. 传送到戒指（开启时传送一次；关掉再开可再传）
-    Tab_General:Toggle({
+    -- 2. 传送到戒指
+    Tab_Function:Toggle({
         ["Title"] = "传送到戒指",
         ["Desc"] = "开启时传送到最近的戒指位置",
         ["Callback"] = function(Enabled)
@@ -337,8 +339,8 @@ do
         end
     })
 
-    -- 3. 传送到传送门（开启时传送一次；关掉再开可再传）
-    Tab_General:Toggle({
+    -- 3. 传送到传送门
+    Tab_Function:Toggle({
         ["Title"] = "传送到传送门",
         ["Desc"] = "开启时传送到最近的传送门/出口位置",
         ["Callback"] = function(Enabled)
@@ -351,7 +353,7 @@ do
             end
         end
     })
-	end
+end
 
 -- 蓝色边框
 task.spawn(function()
