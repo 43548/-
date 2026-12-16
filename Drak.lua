@@ -325,7 +325,7 @@ do
     })
 
     -- 2. 传送到戒指
-    Tab_General:Button({
+    Tab_Function:Button({
         ["Title"] = "传送到戒指",
         ["Desc"] = "开启时传送到最近的戒指位置",
         ["Callback"] = function(Enabled)
@@ -340,7 +340,7 @@ do
     })
 
     -- 3. 传送到传送门
-    Tab_General:Button({
+    Tab_Function:Button({
         ["Title"] = "传送到传送门",
         ["Desc"] = "开启时传送到最近的传送门/出口位置",
         ["Callback"] = function(Enabled)
