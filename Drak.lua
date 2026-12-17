@@ -287,7 +287,7 @@ do
         if not root or not obj then return false end
         local pos = GetTargetPos(obj)
         if not pos then return false end
-        local target = pos + Vector3.new(0, yOffset or 2.5, 0)
+        local target = pos + Vector3.new(0, yOffset or 0, 0)
         local ok = pcall(function()
             root.CFrame = CFrame.new(target)
         end)
@@ -307,10 +307,10 @@ do
     local PORTAL_IN = { "portal", "exit", "finish", "teleport", "door", "gate", "enddoor" }
     local PORTAL_OUT = { "shard", "ring", "orb", "shop", "stun", "speed" }
 
-    -- 1. 自动收集碎片（极速连传：吃一个立刻跳下一个）
+    -- 1. 自动收集碎片（直传水晶本体，吃完立刻下一个）
     Tab_Function:Toggle({
-        ["Title"] = "自动收集碎片",
-        ["Desc"] = "吃碎片",
+        ["Title"] = "自动收集碎片（黑暗欺骗）",
+        ["Desc"] = "直接传送到水晶位置，吃完立即传下一个",
         ["Callback"] = function(Enabled)
             DarkState.AutoShard = Enabled
             DarkState.Token = DarkState.Token + 1
@@ -329,7 +329,6 @@ do
                     else
                         local nextShard = shards[1]
 
-                        -- 如果同一个目标连续没消失，加大偏移或跳过，防止原地卡死
                         if lastTarget == nextShard.obj and lastPos then
                             if (nextShard.pos - lastPos).Magnitude < 0.5 then
                                 stuckCount = stuckCount + 1
@@ -345,11 +344,10 @@ do
                             stuckCount = 0
                         end
 
-                        TeleportTo(nextShard.obj, 2.2)
+                        TeleportTo(nextShard.obj, 0)
                         lastTarget = nextShard.obj
                         lastPos = nextShard.pos
 
-                        -- 极短冷却，几乎无缝切下一个
                         task.wait(0.02)
                     end
                 end
@@ -357,7 +355,7 @@ do
         end
     })
 
-    -- 2. 传送到戒指（按钮，点一次传一次）
+    -- 2. 传送到戒指（Button）
     Tab_Function:Button({
         ["Title"] = "传送到戒指",
         ["Desc"] = "点击立即传送到最近的戒指",
@@ -371,7 +369,7 @@ do
         end
     })
 
-    -- 3. 传送到传送门（按钮，点一次传一次）
+    -- 3. 传送到传送门（Button）
     Tab_Function:Button({
         ["Title"] = "传送到传送门",
         ["Desc"] = "点击立即传送到最近的传送门/出口",
