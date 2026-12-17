@@ -308,7 +308,7 @@ do
     local PORTAL_OUT = { "shard", "ring", "orb", "shop", "stun", "speed" }
 
     -- 1. 自动收集碎片（极速连传：吃一个立刻跳下一个）
-    Tab_General:Toggle({
+    Tab_Function:Toggle({
         ["Title"] = "自动收集碎片",
         ["Desc"] = "吃碎片",
         ["Callback"] = function(Enabled)
@@ -358,7 +358,7 @@ do
     })
 
     -- 2. 传送到戒指（按钮，点一次传一次）
-    Tab_General:Button({
+    Tab_Function:Button({
         ["Title"] = "传送到戒指",
         ["Desc"] = "点击立即传送到最近的戒指",
         ["Callback"] = function()
@@ -372,7 +372,7 @@ do
     })
 
     -- 3. 传送到传送门（按钮，点一次传一次）
-    Tab_General:Button({
+    Tab_Function:Button({
         ["Title"] = "传送到传送门",
         ["Desc"] = "点击立即传送到最近的传送门/出口",
         ["Callback"] = function()
@@ -385,3 +385,18 @@ do
         end
     })
 end
+-- 蓝色边框
+task.spawn(function()
+    for i = 1, 30 do
+        task.wait(0.1)
+        local main = FindMainContainer()
+        if main then
+            local stroke = Instance.new("UIStroke")
+            stroke.Name = "JX_BlueBorder"
+            stroke.Color = Color3.fromRGB(0, 170, 255)
+            stroke.Thickness = 1.5
+            stroke.Parent = main
+            break
+        end
+    end
+end)
