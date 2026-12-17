@@ -208,7 +208,7 @@ local Tab_Function = Window:Tab({
 })
 
 -- ============================================================
--- 黑暗欺骗三功能：自动碎片 / 传送到戒指 / 传送到传送门
+-- 黑暗欺骗三功能：极速碎片 / 传送到戒指 / 传送到传送门
 -- ============================================================
 do
     local DarkState = {
@@ -251,11 +251,11 @@ do
         return false
     end
 
-    local function FindNearest(includeList, excludeList)
+    local function FindAll(includeList, excludeList)
         local root = GetRoot()
-        if not root then return nil end
+        if not root then return {} end
         local origin = root.Position
-        local best, bestDist = nil, math.huge
+        local list = {}
 
         for _, obj in ipairs(Workspace:GetDescendants()) do
             if obj:IsA("BasePart") or obj:IsA("Model") then
@@ -263,17 +263,23 @@ do
                     if MatchNames(obj, includeList, excludeList) then
                         local pos = GetTargetPos(obj)
                         if pos then
-                            local d = (pos - origin).Magnitude
-                            if d < bestDist then
-                                bestDist = d
-                                best = obj
-                            end
+                            table.insert(list, {
+                                obj = obj,
+                                pos = pos,
+                                dist = (pos - origin).Magnitude
+                            })
                         end
                     end
                 end
             end
         end
-        return best
+        table.sort(list, function(a, b) return a.dist < b.dist end)
+        return list
+    end
+
+    local function FindNearest(includeList, excludeList)
+        local list = FindAll(includeList, excludeList)
+        return list[1] and list[1].obj or nil
     end
 
     local function TeleportTo(obj, yOffset)
@@ -281,7 +287,7 @@ do
         if not root or not obj then return false end
         local pos = GetTargetPos(obj)
         if not pos then return false end
-        local target = pos + Vector3.new(0, yOffset or 3, 0)
+        local target = pos + Vector3.new(0, yOffset or 2.5, 0)
         local ok = pcall(function()
             root.CFrame = CFrame.new(target)
         end)
@@ -301,10 +307,10 @@ do
     local PORTAL_IN = { "portal", "exit", "finish", "teleport", "door", "gate", "enddoor" }
     local PORTAL_OUT = { "shard", "ring", "orb", "shop", "stun", "speed" }
 
-    -- 1. 自动收集最近的碎片（可开关循环）
-    Tab_Function:Toggle({
-        ["Title"] = "自动收集碎片 ",
-        ["Desc"] = "传送到最近碎片",
+    -- 1. 自动收集碎片（极速连传：吃一个立刻跳下一个）
+    Tab_General:Toggle({
+        ["Title"] = "自动收集碎片",
+        ["Desc"] = "吃碎片",
         ["Callback"] = function(Enabled)
             DarkState.AutoShard = Enabled
             DarkState.Token = DarkState.Token + 1
@@ -312,24 +318,50 @@ do
             if not Enabled then return end
 
             task.spawn(function()
+                local lastTarget = nil
+                local lastPos = nil
+                local stuckCount = 0
+
                 while DarkState.AutoShard and DarkState.Token == myToken do
-                    local shard = FindNearest(SHARD_IN, SHARD_OUT)
-                    if shard then
-                        TeleportTo(shard, 2.5)
-                        task.wait(0.01)
+                    local shards = FindAll(SHARD_IN, SHARD_OUT)
+                    if #shards == 0 then
+                        task.wait(0.1)
+                    else
+                        local nextShard = shards[1]
+
+                        -- 如果同一个目标连续没消失，加大偏移或跳过，防止原地卡死
+                        if lastTarget == nextShard.obj and lastPos then
+                            if (nextShard.pos - lastPos).Magnitude < 0.5 then
+                                stuckCount = stuckCount + 1
+                            else
+                                stuckCount = 0
+                            end
+                        else
+                            stuckCount = 0
+                        end
+
+                        if stuckCount >= 3 and #shards > 1 then
+                            nextShard = shards[2]
+                            stuckCount = 0
+                        end
+
+                        TeleportTo(nextShard.obj, 2.2)
+                        lastTarget = nextShard.obj
+                        lastPos = nextShard.pos
+
+                        -- 极短冷却，几乎无缝切下一个
+                        task.wait(0.02)
                     end
-                    task.wait(0.1)
                 end
             end)
         end
     })
 
-    -- 2. 传送到戒指
-    Tab_Function:Button({
+    -- 2. 传送到戒指（按钮，点一次传一次）
+    Tab_General:Button({
         ["Title"] = "传送到戒指",
-        ["Desc"] = "开启时传送到最近的戒指位置",
-        ["Callback"] = function(Enabled)
-            if not Enabled then return end
+        ["Desc"] = "点击立即传送到最近的戒指",
+        ["Callback"] = function()
             local ring = FindNearest(RING_IN, RING_OUT)
             if ring then
                 TeleportTo(ring, 3)
@@ -339,12 +371,11 @@ do
         end
     })
 
-    -- 3. 传送到传送门
-    Tab_Function:Button({
+    -- 3. 传送到传送门（按钮，点一次传一次）
+    Tab_General:Button({
         ["Title"] = "传送到传送门",
-        ["Desc"] = "开启时传送到最近的传送门/出口位置",
-        ["Callback"] = function(Enabled)
-            if not Enabled then return end
+        ["Desc"] = "点击立即传送到最近的传送门/出口",
+        ["Callback"] = function()
             local portal = FindNearest(PORTAL_IN, PORTAL_OUT)
             if portal then
                 TeleportTo(portal, 3)
