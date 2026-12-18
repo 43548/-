@@ -72,7 +72,7 @@ warn("[JX] BG_ASSET =", tostring(BG_ASSET))
 -- ============================================================
 local Window = Library:CreateWindow({
     ["Folder"] = "MyTestHub",
-    ["Title"] = "黑暗欺骗",
+    ["Title"] = "JX脚本",
     ["Author"] = "作者：无解",
     ["Icon"] = "rbxassetid://7734068321",
     HideSearchBar = false,
@@ -154,7 +154,7 @@ local Tab_Function = Window:Tab({
 })
 
 -- ============================================================
--- 黑暗欺骗：碎片 / 祭坛 / 传送门 / 怪物透视
+-- 黑暗欺骗：碎片 / 祭坛 / 传送门
 -- ============================================================
 do
     local DarkState = {
@@ -292,7 +292,7 @@ do
         end
     end
 
-    -- 连续锁定传送：对抗逃亡阶段每帧拉回/推动力
+    -- 连续锁定传送
     local function TeleportWithLock(targetCF, targetObj, lockSeconds)
         if not targetCF then return false end
 
@@ -306,7 +306,6 @@ do
 
         task.spawn(function()
             while DarkState.TpLockId == lockId and os.clock() < DarkState.TpLockUntil do
-                -- 如果角色重生/切图，停止锁定，避免在新地图乱传
                 if LocalPlayer.Character ~= initialChar then
                     break
                 end
@@ -328,7 +327,6 @@ do
                 RunService.Heartbeat:Wait()
             end
 
-            -- 收尾再钉一次
             if LocalPlayer.Character == initialChar then
                 local root = GetRoot()
                 if root then
@@ -344,7 +342,6 @@ do
         return true
     end
 
-    -- 位置是否被实体墙挡住
     local function IsPosBlocked(pos, ignoreObj)
         local ignoreList = {}
         if LocalPlayer.Character then
@@ -367,7 +364,7 @@ do
         return false
     end
 
-    -- ---------- 祭坛评分与查找 ----------
+    -- 祭坛查找
     local ALTAR_BAD = {
         "shard", "crystal", "fragment", "speed", "stun", "orb", "shop", "store", "vendor",
         "monkey", "girl", "duck", "rabbit", "chicken", "pig", "bear", "demon", "monster", "enemy", "projectile",
@@ -411,7 +408,6 @@ do
 
         if not hasAltar and not hasSafe then return -1 end
 
-        -- 明确是墙时排除（除非名字带 altar/ring）
         local wallish = string.find(combined, "wall", 1, true)
             or string.find(combined, "墙", 1, true)
             or string.find(combined, "glass", 1, true)
@@ -444,10 +440,6 @@ do
             score = score + 30
         end
 
-        local pos = GetTargetPos(obj)
-        if pos and string.find(combined, "spawn", 1, true) then
-            score = score + 10
-        end
         return score
     end
 
@@ -475,7 +467,7 @@ do
         return bestObj
     end
 
-    -- ---------- 传送门评分与查找 ----------
+    -- 传送门查找
     local PORTAL_BAD = {
         "shard", "crystal", "fragment", "orb", "shop", "stun", "speed",
         "monkey", "girl", "duck", "rabbit", "chicken", "pig", "bear", "demon", "monster", "enemy",
@@ -549,7 +541,7 @@ do
             or string.find(combined, "门", 1, true) then
             score = score + 30
         end
-        return score
+        return s        return score
     end
 
     local function FindBestPortal()
@@ -576,7 +568,6 @@ do
         return bestObj
     end
 
-    -- 计算祭坛正后方一格
     local function BuildAltarCF(altar)
         local cf = GetTargetCFrame(altar)
         if not cf then return nil end
@@ -613,7 +604,6 @@ do
         return CFrame.lookAt(chosen, faceTarget)
     end
 
-    -- 碎片缓存
     local ShardCache = {}
     local LastCacheTime = 0
 
@@ -637,7 +627,7 @@ do
         end
     end
 
-    -- 后台缓存祭坛/传送门位置，逃亡阶段即使被改名也能兜底
+    -- 后台缓存祭坛/传送门位置，逃亡阶段对象临时消失也能兜底
     task.spawn(function()
         while true do
             task.wait(1.0)
@@ -648,6 +638,7 @@ do
                     DarkState.CachedAltarCF = cf
                 end
             end
+
             local portal = FindBestPortal()
             if portal then
                 local cf = GetTargetCFrame(portal)
@@ -660,8 +651,8 @@ do
 
     -- 1. 自动收集碎片
     Tab_Function:Toggle({
-        ["Title"] = "自动收集碎片",
-        ["Desc"] = "玩家瞬移到水晶位置",
+        ["Title"] = "自动收集碎片（黑暗欺骗）",
+        ["Desc"] = "玩家瞬移到水晶位置并触发触碰",
         ["Callback"] = function(Enabled)
             DarkState.AutoShard = Enabled
             DarkState.Token = DarkState.Token + 1
@@ -670,6 +661,7 @@ do
 
             task.spawn(function()
                 RefreshShardCache()
+
                 while DarkState.AutoShard and DarkState.Token == myToken do
                     local root = GetRoot()
                     if not root then
@@ -677,6 +669,7 @@ do
                     else
                         local origin = root.Position
                         local bestIndex, bestDist = nil, math.huge
+
                         for i = #ShardCache, 1, -1 do
                             local item = ShardCache[i]
                             local obj = item.obj
@@ -721,10 +714,10 @@ do
         end
     })
 
-    -- 2. 传送到祭坛正后方一格（逃亡阶段锁定 + 触发交互）
+    -- 2. 传送到祭坛正后方
     Tab_Function:Button({
-        ["Title"] = "传送到祭坛",
-        ["Desc"] = "直接获取戒指",
+        ["Title"] = "传送到祭坛正后方",
+        ["Desc"] = "连续锁定位置 + 自动触碰祭坛/返回环",
         ["Callback"] = function()
             local altar = FindBestAltar()
             local targetCF = nil
@@ -746,10 +739,10 @@ do
         end
     })
 
-    -- 3. 传送到传送门（逃亡阶段锁定 + 触发门/交互）
+    -- 3. 传送到传送门
     Tab_Function:Button({
         ["Title"] = "传送到传送门",
-        ["Desc"] = "锁定传送门",
+        ["Desc"] = "锁定传送门位置并触发触碰/交互",
         ["Callback"] = function()
             local portal = FindBestPortal()
             local targetCF = nil
@@ -773,6 +766,7 @@ do
             end
         end
     })
+end
 
 -- 蓝色边框
 task.spawn(function()
