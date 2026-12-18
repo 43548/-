@@ -75,7 +75,7 @@ warn("[JX] BG_ASSET =", tostring(BG_ASSET))
 -- ============================================================
 local Window = Library:CreateWindow({
     ["Folder"] = "MyTestHub",
-    ["Title"] = "JX脚本",
+    ["Title"] = "黑暗欺骗",
     ["Author"] = "作者：无解",
     ["Icon"] = "rbxassetid://7734068321",
     HideSearchBar = false,
