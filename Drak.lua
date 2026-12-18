@@ -75,7 +75,7 @@ warn("[JX] BG_ASSET =", tostring(BG_ASSET))
 -- ============================================================
 local Window = Library:CreateWindow({
     ["Folder"] = "MyTestHub",
-    ["Title"] = "JX脚本",
+    ["Title"] = "黑暗欺骗",
     ["Author"] = "作者：无解",
     ["Icon"] = "rbxassetid://7734068321",
     HideSearchBar = false,
@@ -112,7 +112,7 @@ local function FindMainContainer()
 end
 
 -- ============================================================
--- 底图手动兜底：轮询容器，插入最底层并圆角裁剪
+-- 底图兜底 + 圆角裁剪
 -- ============================================================
 task.spawn(function()
     if not BG_ASSET then
@@ -208,7 +208,7 @@ local Tab_Function = Window:Tab({
 })
 
 -- ============================================================
--- 黑暗欺骗三功能：暴力吸水晶 / 传送到戒指 / 传送到传送门
+-- 黑暗欺骗：极速吃水晶（缓存 + 玩家瞬移 + 触碰触发）
 -- ============================================================
 do
     local DarkState = {
@@ -216,27 +216,41 @@ do
         Token = 0,
     }
 
+    local SHARD_IN = { "shard", "crystal", "fragment" }
+    local SHARD_OUT = {
+        "ring", "speed", "stun", "orb", "shop", "store", "vendor",
+        "altar", "portal", "exit", "door", "gate",
+        "速度", "眩晕", "戒指", "传送门"
+    }
+    local RING_IN = { "ring", "returnring", "teleportring" }
+    local RING_OUT = { "shard", "speed", "stun", "orb", "shop", "portal", "exit", "door" }
+    local PORTAL_IN = { "portal", "exit", "finish", "teleport", "enddoor" }
+    local PORTAL_OUT = { "shard", "ring", "orb", "shop", "stun", "speed" }
+
     local function GetRoot()
         local char = LocalPlayer.Character
         return char and char:FindFirstChild("HumanoidRootPart")
     end
 
-    local function GetTargetPos(part)
-        if part:IsA("BasePart") then
-            return part.Position
-        elseif part:IsA("Model") then
-            if part.PrimaryPart then return part.PrimaryPart.Position end
-            local ok, cf = pcall(function() return part:GetPivot() end)
+    local function GetTargetPos(obj)
+        if not obj or not obj.Parent then return nil end
+        if obj:IsA("BasePart") then
+            return obj.Position
+        elseif obj:IsA("Model") then
+            if obj.PrimaryPart then return obj.PrimaryPart.Position end
+            local ok, cf = pcall(function() return obj:GetPivot() end)
             if ok and cf then return cf.Position end
+            local part = obj:FindFirstChildWhichIsA("BasePart", true)
+            if part then return part.Position end
         end
         return nil
     end
 
-    local function MatchNames(part, includeList, excludeList)
+    local function MatchNames(obj, includeList, excludeList)
         local names = {
-            string.lower(part.Name or ""),
-            string.lower(part.Parent and part.Parent.Name or ""),
-            string.lower(part.Parent and part.Parent.Parent and part.Parent.Parent.Name or ""),
+            string.lower(obj.Name or ""),
+            string.lower(obj.Parent and obj.Parent.Name or ""),
+            string.lower(obj.Parent and obj.Parent.Parent and obj.Parent.Parent.Name or ""),
         }
         for _, n in ipairs(names) do
             for _, ex in ipairs(excludeList) do
@@ -251,35 +265,54 @@ do
         return false
     end
 
-    local function FindAll(includeList, excludeList)
-        local root = GetRoot()
-        if not root then return {} end
-        local origin = root.Position
-        local list = {}
+    -- 缓存碎片对象，避免每帧全图 GetDescendants
+    local ShardCache = {}
+    local LastCacheTime = 0
 
+    local function RefreshShardCache()
+        local now = os.clock()
+        if now - LastCacheTime < 1.5 and #ShardCache > 0 then
+            return
+        end
+        LastCacheTime = now
+        ShardCache = {}
+
+        for _, obj in ipairs(Workspace:GetDescendants()) do
+            if obj:IsA("BasePart") or obj:IsA("Model") then
+                if obj ~= LocalPlayer.Character and not obj:IsDescendantOf(LocalPlayer.Character) then
+                    if MatchNames(obj, SHARD_IN, SHARD_OUT) then
+                        local pos = GetTargetPos(obj)
+                        if pos then
+                            table.insert(ShardCache, { obj = obj, pos = pos })
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    local function FindNearest(includeList, excludeList)
+        local root = GetRoot()
+        if not root then return nil end
+        local origin = root.Position
+        local best, bestDist = nil, math.huge
         for _, obj in ipairs(Workspace:GetDescendants()) do
             if obj:IsA("BasePart") or obj:IsA("Model") then
                 if obj ~= LocalPlayer.Character and not obj:IsDescendantOf(LocalPlayer.Character) then
                     if MatchNames(obj, includeList, excludeList) then
                         local pos = GetTargetPos(obj)
                         if pos then
-                            table.insert(list, {
-                                obj = obj,
-                                pos = pos,
-                                dist = (pos - origin).Magnitude
-                            })
+                            local d = (pos - origin).Magnitude
+                            if d < bestDist then
+                                bestDist = d
+                                best = obj
+                            end
                         end
                     end
                 end
             end
         end
-        table.sort(list, function(a, b) return a.dist < b.dist end)
-        return list
-    end
-
-    local function FindNearest(includeList, excludeList)
-        local list = FindAll(includeList, excludeList)
-        return list[1] and list[1].obj or nil
+        return best
     end
 
     local function TeleportTo(obj, yOffset)
@@ -294,36 +327,19 @@ do
         return ok
     end
 
-    -- 把目标对象拉到玩家位置（支持 BasePart / Model）
-    local function PullToPlayer(obj, playerPos)
-        if not obj then return false end
-        local ok = pcall(function()
-            if obj:IsA("BasePart") then
-                obj.CFrame = CFrame.new(playerPos)
-            elseif obj:IsA("Model") then
-                obj:PivotTo(CFrame.new(playerPos))
-            end
+    local function TryTouchTrigger(part, root)
+        if type(firetouchinterest) ~= "function" then return end
+        pcall(function()
+            firetouchinterest(root, part, 0)
+            task.wait()
+            firetouchinterest(root, part, 1)
         end)
-        return ok
     end
 
-    local SHARD_IN = { "shard", "crystal", "fragment" }
-    local SHARD_OUT = {
-        "ring", "speed", "stun", "orb", "shop", "store", "vendor",
-        "altar", "portal", "exit", "door", "gate",
-        "速度", "眩晕", "戒指", "传送门"
-    }
-
-    local RING_IN = { "ring", "returnring", "teleportring" }
-    local RING_OUT = { "shard", "speed", "stun", "orb", "shop", "portal", "exit", "door" }
-
-    local PORTAL_IN = { "portal", "exit", "finish", "teleport", "door", "gate", "enddoor" }
-    local PORTAL_OUT = { "shard", "ring", "orb", "shop", "stun", "speed" }
-
-    -- 1. 暴力收集碎片：直接把水晶拉到玩家身上
+    -- 1. 自动收集碎片：玩家瞬移到水晶本体位置 + 触发触碰
     Tab_Function:Toggle({
         ["Title"] = "自动收集碎片（黑暗欺骗）",
-        ["Desc"] = "直接把水晶吸到玩家位置，瞬间收集",
+        ["Desc"] = "玩家瞬移到水晶位置并触发触碰，不拉服务器水晶",
         ["Callback"] = function(Enabled)
             DarkState.AutoShard = Enabled
             DarkState.Token = DarkState.Token + 1
@@ -331,27 +347,64 @@ do
             if not Enabled then return end
 
             task.spawn(function()
+                RefreshShardCache()
+
                 while DarkState.AutoShard and DarkState.Token == myToken do
                     local root = GetRoot()
                     if not root then
-                        task.wait(0.2)
+                        task.wait(0.15)
                     else
-                        local playerPos = root.Position
-                        local shards = FindAll(SHARD_IN, SHARD_OUT)
+                        local origin = root.Position
+                        local bestIndex, bestDist = nil, math.huge
 
-                        for _, s in ipairs(shards) do
-                            PullToPlayer(s.obj, playerPos)
+                        for i = #ShardCache, 1, -1 do
+                            local item = ShardCache[i]
+                            local obj = item.obj
+                            if not obj or not obj.Parent then
+                                table.remove(ShardCache, i)
+                            else
+                                local pos = GetTargetPos(obj)
+                                if pos then
+                                    local d = (pos - origin).Magnitude
+                                    if d < bestDist then
+                                        bestDist = d
+                                        bestIndex = i
+                                    end
+                                else
+                                    table.remove(ShardCache, i)
+                                end
+                            end
                         end
 
-                        -- 扫描降频到 0.15s，降低 GetDescendants 造成的卡顿
-                        task.wait(0.15)
+                        if not bestIndex then
+                            RefreshShardCache()
+                            task.wait(0.12)
+                        else
+                            local item = ShardCache[bestIndex]
+                            local pos = GetTargetPos(item.obj)
+                            if pos then
+                                pcall(function()
+                                    root.CFrame = CFrame.new(pos)
+                                end)
+                                if item.obj:IsA("BasePart") then
+                                    TryTouchTrigger(item.obj, root)
+                                else
+                                    local p = item.obj:FindFirstChildWhichIsA("BasePart", true)
+                                    if p then TryTouchTrigger(p, root) end
+                                end
+                                table.remove(ShardCache, bestIndex)
+                            else
+                                table.remove(ShardCache, bestIndex)
+                            end
+                            RunService.Heartbeat:Wait()
+                        end
                     end
                 end
             end)
         end
     })
 
-    -- 2. 传送到戒指（Button）
+    -- 2. 传送到戒指
     Tab_Function:Button({
         ["Title"] = "传送到戒指",
         ["Desc"] = "点击立即传送到最近的戒指",
@@ -365,7 +418,7 @@ do
         end
     })
 
-    -- 3. 传送到传送门（Button）
+    -- 3. 传送到传送门
     Tab_Function:Button({
         ["Title"] = "传送到传送门",
         ["Desc"] = "点击立即传送到最近的传送门/出口",
