@@ -1,12 +1,8 @@
 -- 基础服务定义
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
-local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
-local TeleportService = game:GetService("TeleportService")
-local HttpService = game:GetService("HttpService")
 local UserInputService = game:GetService("UserInputService")
-local StarterGui = game:GetService("StarterGui")
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -71,7 +67,7 @@ local BG_ASSET = ResolveBg(BG_URL)
 warn("[JX] BG_ASSET =", tostring(BG_ASSET))
 
 -- ============================================================
--- 创建窗口（Background + 原生 User 信息）
+-- 创建窗口
 -- ============================================================
 local Window = Library:CreateWindow({
     ["Folder"] = "MyTestHub",
@@ -111,9 +107,7 @@ local function FindMainContainer()
     return container
 end
 
--- ============================================================
--- 底图兜底 + 圆角裁剪
--- ============================================================
+-- 底图
 task.spawn(function()
     if not BG_ASSET then
         warn("[JX] BG_ASSET 为 nil，底图未插入")
@@ -131,9 +125,7 @@ task.spawn(function()
         return
     end
 
-    if container:FindFirstChild("JX_Background") then
-        return
-    end
+    if container:FindFirstChild("JX_Background") then return end
 
     local bg = Instance.new("ImageLabel")
     bg.Name = "JX_Background"
@@ -154,50 +146,10 @@ task.spawn(function()
 
     for _, desc in ipairs(container:GetDescendants()) do
         if desc ~= bg and desc:IsA("GuiObject") then
-            if desc.ZIndex < 1 then
-                desc.ZIndex = 1
-            end
-            if desc:IsA("Frame") or desc:IsA("CanvasGroup") then
-                local s = desc.AbsoluteSize
-                local m = container.AbsoluteSize
-                if m.X > 0 and m.Y > 0 and s.X > m.X * 0.35 and s.Y > m.Y * 0.35 then
-                    if desc.BackgroundTransparency < 0.2 then
-                        desc.BackgroundTransparency = 0.25
-                    end
-                end
-            end
+            if desc.ZIndex < 1 then desc.ZIndex = 1 end
         end
     end
 end)
-
-local function ToNumber(Value, Default)
-    local n = tonumber(Value)
-    if type(Value) == "number" then
-        return Value
-    elseif type(Value) == "table" then
-        local v = Value.Value or Value[1]
-        if type(v) == "number" then
-            return v
-        elseif type(v) == "string" and tonumber(v) then
-            return tonumber(v)
-        end
-    elseif n then
-        return n
-    end
-    return Default
-end
-
-local function GetHumanoid()
-    local char = LocalPlayer.Character
-    return char and char:FindFirstChildOfClass("Humanoid")
-end
-
-local function CopyText(text)
-    local fn = setclipboard or toclipboard
-    if fn then
-        pcall(fn, text)
-    end
-end
 
 -------------------------------------------------------------------------
 -- Tab: 功能
@@ -207,9 +159,6 @@ local Tab_Function = Window:Tab({
     ["Title"] = " 功能",
 })
 
--- ============================================================
--- 黑暗欺骗：极速吃水晶 + 传送到戒指 + 传送到传送门
--- ============================================================
 do
     local DarkState = {
         AutoShard = false,
@@ -223,13 +172,12 @@ do
         "速度", "眩晕", "戒指", "传送门"
     }
 
-    -- 戒指：排除祭坛/出生点/触发器/商店/球等，避免逃回阶段找到脚下祭坛的环
-    local RING_IN = { "ring", "returnring", "teleportring" }
+    local RING_IN = { "ring", "altar", "returnring", "teleportring" }
     local RING_OUT = {
         "shard", "crystal", "fragment",
         "speed", "stun", "orb", "shop", "store", "vendor",
         "portal", "exit", "door", "gate",
-        "altar", "spawn", "platform", "trigger", "prompt",
+        "spawn", "platform", "trigger", "prompt",
         "base", "lobby", "start", "zone", "checkpoint"
     }
 
@@ -306,7 +254,6 @@ do
         return best
     end
 
-    -- 防回弹传送：多次设置 CFrame，被拉回时用 MoveTo 兜底
     local function TeleportRobust(targetPos, yOffset)
         local root = GetRoot()
         if not root or not targetPos then return false end
@@ -330,34 +277,20 @@ do
         if (root.Position - target).Magnitude > 6 then
             local hum = root.Parent and root.Parent:FindFirstChildOfClass("Humanoid")
             if hum then
-                pcall(function()
-                    hum:MoveTo(target)
-                end)
+                pcall(function() hum:MoveTo(target) end)
                 task.wait(0.1)
-                pcall(function()
-                    root.CFrame = CFrame.new(target)
-                end)
+                pcall(function() root.CFrame = CFrame.new(target) end)
             end
         end
-
         return true
     end
 
-    local function TeleportTo(obj, yOffset)
-        local pos = GetTargetPos(obj)
-        if not pos then return false end
-        return TeleportRobust(pos, yOffset)
-    end
-
-    -- 缓存碎片，避免每帧全图扫描
     local ShardCache = {}
     local LastCacheTime = 0
 
     local function RefreshShardCache()
         local now = os.clock()
-        if now - LastCacheTime < 1.5 and #ShardCache > 0 then
-            return
-        end
+        if now - LastCacheTime < 1.5 and #ShardCache > 0 then return end
         LastCacheTime = now
         ShardCache = {}
 
@@ -396,7 +329,6 @@ do
 
             task.spawn(function()
                 RefreshShardCache()
-
                 while DarkState.AutoShard and DarkState.Token == myToken do
                     local root = GetRoot()
                     if not root then
@@ -404,7 +336,6 @@ do
                     else
                         local origin = root.Position
                         local bestIndex, bestDist = nil, math.huge
-
                         for i = #ShardCache, 1, -1 do
                             local item = ShardCache[i]
                             local obj = item.obj
@@ -452,16 +383,19 @@ do
         end
     })
 
-    -- 2. 传送到戒指：忽略脚下祭坛环，防回弹
+    -- 2. 传送到戒指 / 祭坛
     Tab_Function:Button({
-        ["Title"] = "传送到戒指",
-        ["Desc"] = "点击传送到最近的戒指（跳过脚下祭坛环）",
+        ["Title"] = "传送到戒指 / 祭坛",
+        ["Desc"] = "点击传送到最近的戒指或祭坛",
         ["Callback"] = function()
-            local ring = FindNearest(RING_IN, RING_OUT, 12)
+            local ring = FindNearest(RING_IN, RING_OUT, 5)
             if ring then
-                TeleportTo(ring, 3)
+                local pos = GetTargetPos(ring)
+                if pos then
+                    TeleportRobust(pos, 3)
+                end
             else
-                warn("[JX] 未找到戒指（或只剩脚下祭坛环）")
+                warn("[JX] 未找到戒指/祭坛")
             end
         end
     })
@@ -473,7 +407,10 @@ do
         ["Callback"] = function()
             local portal = FindNearest(PORTAL_IN, PORTAL_OUT, 0)
             if portal then
-                TeleportTo(portal, 3)
+                local pos = GetTargetPos(portal)
+                if pos then
+                    TeleportRobust(pos, 3)
+                end
             else
                 warn("[JX] 未找到传送门")
             end
