@@ -660,8 +660,8 @@ do
 
     -- 1. 自动收集碎片
     Tab_Function:Toggle({
-        ["Title"] = "自动收集碎片（黑暗欺骗）",
-        ["Desc"] = "玩家瞬移到水晶位置并触发触碰",
+        ["Title"] = "自动收集碎片",
+        ["Desc"] = "玩家瞬移到水晶位置",
         ["Callback"] = function(Enabled)
             DarkState.AutoShard = Enabled
             DarkState.Token = DarkState.Token + 1
@@ -723,8 +723,8 @@ do
 
     -- 2. 传送到祭坛正后方一格（逃亡阶段锁定 + 触发交互）
     Tab_Function:Button({
-        ["Title"] = "传送到祭坛正后方",
-        ["Desc"] = "逃亡阶段也有效：连续锁定位置 + 自动触碰祭坛/返回环",
+        ["Title"] = "传送到祭坛",
+        ["Desc"] = "直接获取戒指",
         ["Callback"] = function()
             local altar = FindBestAltar()
             local targetCF = nil
@@ -749,7 +749,7 @@ do
     -- 3. 传送到传送门（逃亡阶段锁定 + 触发门/交互）
     Tab_Function:Button({
         ["Title"] = "传送到传送门",
-        ["Desc"] = "逃亡阶段也有效：锁定传送门位置并触发触碰/交互",
+        ["Desc"] = "锁定传送门",
         ["Callback"] = function()
             local portal = FindBestPortal()
             local targetCF = nil
@@ -773,188 +773,6 @@ do
             end
         end
     })
-
-    -- 4. 怪物透视：8 类固定勾选
-    local MonsterESP = {
-        Enabled = false,
-        Token = 0,
-        Highlights = {},
-        ScanInterval = 0.35,
-        DebugPrint = false,
-    }
-
-    local MONSTERS = {
-        { key = "monkey", label = "猴子", words = { "monkey", "murdermonkey", "murder_monkey", "chimp", "ape", "猴" } },
-        { key = "girl", label = "小女孩", words = { "agatha", "littlegirl", "little_girl", "girl", "child", "kid", "小女孩", "女孩" } },
-        { key = "duck", label = "鸭子", words = { "ducky", "dreadducky", "dread_ducky", "duck", "鸭" } },
-        { key = "rabbit", label = "兔子", words = { "rabbit", "bunny", "hare", "兔" } },
-        { key = "chicken", label = "鸡", words = { "chicken", "hen", "rooster", "鸡" } },
-        { key = "pig", label = "猪", words = { "pig", "piggy", "boar", "猪" } },
-        {
-            key = "bear",
-            label = "熊（熊妈妈/爆炸小熊）",
-            words = {
-                "bear", "mamabear", "mama_bear", "motherbear", "mother_bear",
-                "babybear", "baby_bear", "cub", "bearcub", "explodebear", "bombbear",
-                "explodingbear", "bomb", "explode", "explosion",
-                "熊", "熊妈妈", "母熊", "大熊", "小熊", "爆炸熊", "爆炸"
-            }
-        },
-        { key = "demon", label = "恶魔", words = { "demon", "devil", "malak", "evil", "nightmare", "boss", "恶魔", "魔王", "梦魇" } },
-    }
-
-    local SelectedMonsters = {}
-    for _, m in ipairs(MONSTERS) do
-        SelectedMonsters[m.key] = false
-    end
-
-    local function GetMonsterSearchNames(obj)
-        local names = {}
-        local cur = obj
-        for _ = 1, 4 do
-            if not cur then break end
-            if cur.Name and cur.Name ~= "" then
-                table.insert(names, string.lower(cur.Name))
-            end
-            cur = cur.Parent
-        end
-        if obj:IsA("Model") then
-            for _, d in ipairs(obj:GetDescendants()) do
-                if (d:IsA("BasePart") or d:IsA("StringValue") or d:IsA("ObjectValue")) and d.Name ~= "" then
-                    table.insert(names, string.lower(d.Name))
-                end
-            end
-        end
-        return names
-    end
-
-    local function MatchesMonster(def, obj)
-        local names = GetMonsterSearchNames(obj)
-        for _, w in ipairs(def.words) do
-            for _, n in ipairs(names) do
-                if string.find(n, w, 1, true) then return true end
-            end
-        end
-        return false
-    end
-
-    local function GetMatchedMonster(obj)
-        for _, m in ipairs(MONSTERS) do
-            if SelectedMonsters[m.key] and MatchesMonster(m, obj) then
-                return m
-            end
-        end
-        return nil
-    end
-
-    local function ClearMonsterHighlights()
-        for inst, hl in pairs(MonsterESP.Highlights) do
-            if hl and hl.Parent then
-                pcall(function() hl:Destroy() end)
-            end
-        end
-        MonsterESP.Highlights = {}
-    end
-
-    local function AddMonsterHighlight(inst)
-        local exist = MonsterESP.Highlights[inst]
-        if exist and exist.Parent then return end
-
-        local hl = Instance.new("Highlight")
-        hl.Name = "JX_MonsterESP"
-        hl.FillColor = Color3.fromRGB(255, 40, 40)
-        hl.OutlineColor = Color3.fromRGB(255, 0, 0)
-        hl.FillTransparency = 0.55
-        hl.OutlineTransparency = 0
-        hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-        hl.Adornee = inst
-        hl.Parent = inst
-        MonsterESP.Highlights[inst] = hl
-    end
-
-    local function ScanMonsters()
-        for inst, hl in pairs(MonsterESP.Highlights) do
-            if not inst or not inst.Parent or not hl or not hl.Parent then
-                MonsterESP.Highlights[inst] = nil
-            end
-        end
-
-        local anySelected = false
-        for _, v in pairs(SelectedMonsters) do
-            if v then anySelected = true break end
-        end
-        if not anySelected then
-            ClearMonsterHighlights()
-            return
-        end
-
-        local seen = {}
-        local debugLines = {}
-        for _, obj in ipairs(Workspace:GetDescendants()) do
-            if (obj:IsA("Model") or obj:IsA("BasePart"))
-                and not IsInPlayerCharacter(obj)
-                and not IsOtherPlayerCharacter(obj) then
-                if not seen[obj] then
-                    local matched = GetMatchedMonster(obj)
-                    if matched then
-                        seen[obj] = true
-                        AddMonsterHighlight(obj)
-                        if MonsterESP.DebugPrint then
-                            table.insert(debugLines, matched.label .. " -> " .. obj.Name)
-                        end
-                    end
-                end
-            end
-        end
-
-        if MonsterESP.DebugPrint and #debugLines > 0 then
-            print("[JX MonsterESP] " .. table.concat(debugLines, " | "))
-        end
-    end
-
-    for _, m in ipairs(MONSTERS) do
-        Tab_Function:Toggle({
-            ["Title"] = "选择 " .. m.label,
-            ["Desc"] = "勾选后随「开启怪物透视」红色高亮",
-            ["Callback"] = function(Enabled)
-                SelectedMonsters[m.key] = Enabled
-                if MonsterESP.Enabled then
-                    ScanMonsters()
-                end
-            end
-        })
-    end
-
-    Tab_Function:Toggle({
-        ["Title"] = "怪物透视调试输出",
-        ["Desc"] = "打开后 F9 打印识别到的怪物模型名",
-        ["Callback"] = function(Enabled)
-            MonsterESP.DebugPrint = Enabled
-        end
-    })
-
-    Tab_Function:Toggle({
-        ["Title"] = "开启怪物透视（红色高亮）",
-        ["Desc"] = "红色高亮已勾选的怪物类型",
-        ["Callback"] = function(Enabled)
-            MonsterESP.Enabled = Enabled
-            MonsterESP.Token = MonsterESP.Token + 1
-            local myToken = MonsterESP.Token
-
-            if not Enabled then
-                ClearMonsterHighlights()
-                return
-            end
-
-            task.spawn(function()
-                while MonsterESP.Enabled and MonsterESP.Token == myToken do
-                    ScanMonsters()
-                    task.wait(MonsterESP.ScanInterval)
-                end
-            end)
-        end
-    })
-end
 
 -- 蓝色边框
 task.spawn(function()
