@@ -75,7 +75,7 @@ warn("[JX] BG_ASSET =", tostring(BG_ASSET))
 -- ============================================================
 local Window = Library:CreateWindow({
     ["Folder"] = "MyTestHub",
-    ["Title"] = "黑暗欺骗",
+    ["Title"] = "JX脚本",
     ["Author"] = "作者：无解",
     ["Icon"] = "rbxassetid://7734068321",
     HideSearchBar = false,
@@ -208,7 +208,7 @@ local Tab_Function = Window:Tab({
 })
 
 -- ============================================================
--- 黑暗欺骗：极速吃水晶（缓存 + 玩家瞬移 + 触碰触发）
+-- 黑暗欺骗：极速吃水晶 + 传送到戒指 + 传送到传送门
 -- ============================================================
 do
     local DarkState = {
@@ -222,8 +222,17 @@ do
         "altar", "portal", "exit", "door", "gate",
         "速度", "眩晕", "戒指", "传送门"
     }
+
+    -- 戒指：排除祭坛/出生点/触发器/商店/球等，避免逃回阶段找到脚下祭坛的环
     local RING_IN = { "ring", "returnring", "teleportring" }
-    local RING_OUT = { "shard", "speed", "stun", "orb", "shop", "portal", "exit", "door" }
+    local RING_OUT = {
+        "shard", "crystal", "fragment",
+        "speed", "stun", "orb", "shop", "store", "vendor",
+        "portal", "exit", "door", "gate",
+        "altar", "spawn", "platform", "trigger", "prompt",
+        "base", "lobby", "start", "zone", "checkpoint"
+    }
+
     local PORTAL_IN = { "portal", "exit", "finish", "teleport", "enddoor" }
     local PORTAL_OUT = { "shard", "ring", "orb", "shop", "stun", "speed" }
 
@@ -265,7 +274,82 @@ do
         return false
     end
 
-    -- 缓存碎片对象，避免每帧全图 GetDescendants
+    local function IsInPlayerCharacter(obj)
+        local char = LocalPlayer.Character
+        if not char then return false end
+        return obj == char or obj:IsDescendantOf(char)
+    end
+
+    local function FindNearest(includeList, excludeList, minDist)
+        local root = GetRoot()
+        if not root then return nil end
+        local origin = root.Position
+        local best, bestDist = nil, math.huge
+        local minD = minDist or 0
+
+        for _, obj in ipairs(Workspace:GetDescendants()) do
+            if obj:IsA("BasePart") or obj:IsA("Model") then
+                if not IsInPlayerCharacter(obj) then
+                    if MatchNames(obj, includeList, excludeList) then
+                        local pos = GetTargetPos(obj)
+                        if pos then
+                            local d = (pos - origin).Magnitude
+                            if d >= minD and d < bestDist then
+                                bestDist = d
+                                best = obj
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        return best
+    end
+
+    -- 防回弹传送：多次设置 CFrame，被拉回时用 MoveTo 兜底
+    local function TeleportRobust(targetPos, yOffset)
+        local root = GetRoot()
+        if not root or not targetPos then return false end
+        local target = targetPos + Vector3.new(0, yOffset or 0, 0)
+
+        pcall(function()
+            root.CFrame = CFrame.new(target)
+        end)
+        task.wait(0.05)
+
+        if (root.Position - target).Magnitude > 6 then
+            for _ = 1, 3 do
+                pcall(function()
+                    root.Velocity = Vector3.zero
+                    root.CFrame = CFrame.new(target)
+                end)
+                task.wait(0.03)
+            end
+        end
+
+        if (root.Position - target).Magnitude > 6 then
+            local hum = root.Parent and root.Parent:FindFirstChildOfClass("Humanoid")
+            if hum then
+                pcall(function()
+                    hum:MoveTo(target)
+                end)
+                task.wait(0.1)
+                pcall(function()
+                    root.CFrame = CFrame.new(target)
+                end)
+            end
+        end
+
+        return true
+    end
+
+    local function TeleportTo(obj, yOffset)
+        local pos = GetTargetPos(obj)
+        if not pos then return false end
+        return TeleportRobust(pos, yOffset)
+    end
+
+    -- 缓存碎片，避免每帧全图扫描
     local ShardCache = {}
     local LastCacheTime = 0
 
@@ -279,7 +363,7 @@ do
 
         for _, obj in ipairs(Workspace:GetDescendants()) do
             if obj:IsA("BasePart") or obj:IsA("Model") then
-                if obj ~= LocalPlayer.Character and not obj:IsDescendantOf(LocalPlayer.Character) then
+                if not IsInPlayerCharacter(obj) then
                     if MatchNames(obj, SHARD_IN, SHARD_OUT) then
                         local pos = GetTargetPos(obj)
                         if pos then
@@ -291,42 +375,6 @@ do
         end
     end
 
-    local function FindNearest(includeList, excludeList)
-        local root = GetRoot()
-        if not root then return nil end
-        local origin = root.Position
-        local best, bestDist = nil, math.huge
-        for _, obj in ipairs(Workspace:GetDescendants()) do
-            if obj:IsA("BasePart") or obj:IsA("Model") then
-                if obj ~= LocalPlayer.Character and not obj:IsDescendantOf(LocalPlayer.Character) then
-                    if MatchNames(obj, includeList, excludeList) then
-                        local pos = GetTargetPos(obj)
-                        if pos then
-                            local d = (pos - origin).Magnitude
-                            if d < bestDist then
-                                bestDist = d
-                                best = obj
-                            end
-                        end
-                    end
-                end
-            end
-        end
-        return best
-    end
-
-    local function TeleportTo(obj, yOffset)
-        local root = GetRoot()
-        if not root or not obj then return false end
-        local pos = GetTargetPos(obj)
-        if not pos then return false end
-        local target = pos + Vector3.new(0, yOffset or 0, 0)
-        local ok = pcall(function()
-            root.CFrame = CFrame.new(target)
-        end)
-        return ok
-    end
-
     local function TryTouchTrigger(part, root)
         if type(firetouchinterest) ~= "function" then return end
         pcall(function()
@@ -336,10 +384,10 @@ do
         end)
     end
 
-    -- 1. 自动收集碎片：玩家瞬移到水晶本体位置 + 触发触碰
+    -- 1. 自动收集碎片
     Tab_Function:Toggle({
         ["Title"] = "自动收集碎片（黑暗欺骗）",
-        ["Desc"] = "玩家瞬移到水晶位置并触发触碰，不拉服务器水晶",
+        ["Desc"] = "玩家瞬移到水晶位置并触发触碰",
         ["Callback"] = function(Enabled)
             DarkState.AutoShard = Enabled
             DarkState.Token = DarkState.Token + 1
@@ -404,16 +452,16 @@ do
         end
     })
 
-    -- 2. 传送到戒指
+    -- 2. 传送到戒指：忽略脚下祭坛环，防回弹
     Tab_Function:Button({
         ["Title"] = "传送到戒指",
-        ["Desc"] = "点击立即传送到最近的戒指",
+        ["Desc"] = "点击传送到最近的戒指（跳过脚下祭坛环）",
         ["Callback"] = function()
-            local ring = FindNearest(RING_IN, RING_OUT)
+            local ring = FindNearest(RING_IN, RING_OUT, 12)
             if ring then
                 TeleportTo(ring, 3)
             else
-                warn("[JX] 未找到戒指")
+                warn("[JX] 未找到戒指（或只剩脚下祭坛环）")
             end
         end
     })
@@ -421,9 +469,9 @@ do
     -- 3. 传送到传送门
     Tab_Function:Button({
         ["Title"] = "传送到传送门",
-        ["Desc"] = "点击立即传送到最近的传送门/出口",
+        ["Desc"] = "点击传送到最近的传送门/出口",
         ["Callback"] = function()
-            local portal = FindNearest(PORTAL_IN, PORTAL_OUT)
+            local portal = FindNearest(PORTAL_IN, PORTAL_OUT, 0)
             if portal then
                 TeleportTo(portal, 3)
             else
