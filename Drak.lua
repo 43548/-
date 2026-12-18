@@ -152,7 +152,7 @@ task.spawn(function()
 end)
 
 -------------------------------------------------------------------------
--- Tab: 功能
+-- Tab: 功能（仅保留功能页）
 -------------------------------------------------------------------------
 local Tab_Function = Window:Tab({
     ["Locked"] = false,
@@ -170,15 +170,6 @@ do
         "ring", "speed", "stun", "orb", "shop", "store", "vendor",
         "altar", "portal", "exit", "door", "gate",
         "速度", "眩晕", "戒指", "传送门"
-    }
-
-    local RING_IN = { "ring", "altar", "returnring", "teleportring" }
-    local RING_OUT = {
-        "shard", "crystal", "fragment",
-        "speed", "stun", "orb", "shop", "store", "vendor",
-        "portal", "exit", "door", "gate",
-        "spawn", "platform", "trigger", "prompt",
-        "base", "lobby", "start", "zone", "checkpoint"
     }
 
     local PORTAL_IN = { "portal", "exit", "finish", "teleport", "enddoor" }
@@ -199,6 +190,22 @@ do
             if ok and cf then return cf.Position end
             local part = obj:FindFirstChildWhichIsA("BasePart", true)
             if part then return part.Position end
+        end
+        return nil
+    end
+
+    local function GetTargetCFrame(obj)
+        if not obj or not obj.Parent then return nil end
+        if obj:IsA("BasePart") then
+            return obj.CFrame
+        elseif obj:IsA("Model") then
+            if obj.PrimaryPart then
+                return obj.PrimaryPart.CFrame
+            end
+            local ok, cf = pcall(function() return obj:GetPivot() end)
+            if ok and cf then return cf end
+            local part = obj:FindFirstChildWhichIsA("BasePart", true)
+            if part then return part.CFrame end
         end
         return nil
     end
@@ -254,12 +261,67 @@ do
         return best
     end
 
+    -- 专门寻找祭坛 / 戒指（优先 altar，排除电梯墙等干扰）
+    local function FindAltar()
+        local root = GetRoot()
+        if not root then return nil end
+        local origin = root.Position
+        local candidates = {}
+
+        local ALTAR_EXCLUDE = {
+            "shard", "crystal", "fragment",
+            "speed", "stun", "orb", "shop", "store", "vendor",
+            "portal", "exit", "door", "gate",
+            "wall", "elevator", "elev", "trigger", "prompt", "button",
+            "速度", "眩晕", "碎片", "水晶", "传送门"
+        }
+
+        for _, obj in ipairs(Workspace:GetDescendants()) do
+            if (obj:IsA("BasePart") or obj:IsA("Model")) and not IsInPlayerCharacter(obj) then
+                local n = string.lower(obj.Name or "")
+                local pn = string.lower(obj.Parent and obj.Parent.Name or "")
+                local excluded = false
+                for _, ex in ipairs(ALTAR_EXCLUDE) do
+                    if string.find(n, ex, 1, true) or string.find(pn, ex, 1, true) then
+                        excluded = true
+                        break
+                    end
+                end
+
+                if not excluded then
+                    local pos = GetTargetPos(obj)
+                    if pos then
+                        local d = (pos - origin).Magnitude
+                        if string.find(n, "altar", 1, true) or string.find(pn, "altar", 1, true) then
+                            table.insert(candidates, { obj = obj, dist = d, priority = 1 })
+                        elseif string.find(n, "returnring", 1, true) or string.find(n, "teleportring", 1, true) then
+                            table.insert(candidates, { obj = obj, dist = d, priority = 2 })
+                        elseif string.find(n, "ring", 1, true) then
+                            table.insert(candidates, { obj = obj, dist = d, priority = 3 })
+                        end
+                    end
+                end
+            end
+        end
+
+        table.sort(candidates, function(a, b)
+            if a.priority == b.priority then
+                return a.dist < b.dist
+            end
+            return a.priority < b.priority
+        end)
+
+        return candidates[1] and candidates[1].obj or nil
+    end
+
     local function TeleportRobust(targetPos, yOffset)
         local root = GetRoot()
         if not root or not targetPos then return false end
         local target = targetPos + Vector3.new(0, yOffset or 0, 0)
 
         pcall(function()
+            root.AssemblyLinearVelocity = Vector3.zero
+            root.Velocity = Vector3.zero
             root.CFrame = CFrame.new(target)
         end)
         task.wait(0.05)
@@ -267,6 +329,7 @@ do
         if (root.Position - target).Magnitude > 6 then
             for _ = 1, 3 do
                 pcall(function()
+                    root.AssemblyLinearVelocity = Vector3.zero
                     root.Velocity = Vector3.zero
                     root.CFrame = CFrame.new(target)
                 end)
@@ -282,6 +345,74 @@ do
                 pcall(function() root.CFrame = CFrame.new(target) end)
             end
         end
+        return true
+    end
+
+    -- 祭坛正后方一格传送
+    local function TeleportBehindAltar(altar)
+        local root = GetRoot()
+        if not root or not altar then return false end
+
+        local cf = GetTargetCFrame(altar)
+        if not cf then return false end
+
+        local look = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z)
+        if look.Magnitude < 0.01 then
+            look = Vector3.new(0, 0, 1)
+        end
+        look = look.Unit
+
+        -- 正后方 = -LookVector，1格约4 studs
+        local BACK_DIST = 4
+        local function MakePos(dist)
+            return cf.Position - look * dist + Vector3.new(0, 2.5, 0)
+        end
+
+        local function IsBlocked(pos)
+            local params = OverlapParams.new()
+            params.FilterType = Enum.RaycastFilterType.Exclude
+            params.FilterDescendantsInstances = { LocalPlayer.Character }
+            local parts = Workspace:GetPartBoundsInBox(CFrame.new(pos), Vector3.new(3, 5, 3), params)
+            for _, p in ipairs(parts) do
+                if p and p:IsA("BasePart") and p.CanCollide then
+                    return true
+                end
+            end
+            return false
+        end
+
+        local targetPos = MakePos(BACK_DIST)
+        if IsBlocked(targetPos) then
+            targetPos = MakePos(BACK_DIST + 2.5)
+        end
+        if IsBlocked(targetPos) then
+            -- 如果正后方确实被墙堵死，则退回对侧，避免卡墙
+            local altPos = cf.Position + look * BACK_DIST + Vector3.new(0, 2.5, 0)
+            if not IsBlocked(altPos) then
+                targetPos = altPos
+            end
+        end
+
+        local faceCF = CFrame.lookAt(targetPos, Vector3.new(cf.Position.X, targetPos.Y, cf.Position.Z))
+
+        pcall(function()
+            root.AssemblyLinearVelocity = Vector3.zero
+            root.Velocity = Vector3.zero
+            root.CFrame = faceCF
+        end)
+        task.wait(0.05)
+
+        if (root.Position - targetPos).Magnitude > 4 then
+            for _ = 1, 3 do
+                pcall(function()
+                    root.AssemblyLinearVelocity = Vector3.zero
+                    root.Velocity = Vector3.zero
+                    root.CFrame = faceCF
+                end)
+                task.wait(0.04)
+            end
+        end
+
         return true
     end
 
@@ -383,19 +514,16 @@ do
         end
     })
 
-    -- 2. 传送到戒指 / 祭坛
+    -- 2. 传送到祭坛正后方一格
     Tab_Function:Button({
-        ["Title"] = "传送到戒指 / 祭坛",
-        ["Desc"] = "点击传送到最近的戒指或祭坛",
+        ["Title"] = "传送到祭坛正后方",
+        ["Desc"] = "按祭坛朝向直接传到正后方一格，避免卡电梯墙",
         ["Callback"] = function()
-            local ring = FindNearest(RING_IN, RING_OUT, 5)
-            if ring then
-                local pos = GetTargetPos(ring)
-                if pos then
-                    TeleportRobust(pos, 3)
-                end
+            local altar = FindAltar()
+            if altar then
+                TeleportBehindAltar(altar)
             else
-                warn("[JX] 未找到戒指/祭坛")
+                warn("[JX] 未找到祭坛/戒指")
             end
         end
     })
