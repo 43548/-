@@ -75,7 +75,7 @@ warn("[JX] BG_ASSET =", tostring(BG_ASSET))
 -- ============================================================
 local Window = Library:CreateWindow({
     ["Folder"] = "MyTestHub",
-    ["Title"] = "黑暗欺骗",
+    ["Title"] = "JX脚本",
     ["Author"] = "作者：无解",
     ["Icon"] = "rbxassetid://7734068321",
     HideSearchBar = false,
@@ -208,7 +208,7 @@ local Tab_Function = Window:Tab({
 })
 
 -- ============================================================
--- 黑暗欺骗三功能：极速碎片 / 传送到戒指 / 传送到传送门
+-- 黑暗欺骗三功能：暴力吸水晶 / 传送到戒指 / 传送到传送门
 -- ============================================================
 do
     local DarkState = {
@@ -294,6 +294,19 @@ do
         return ok
     end
 
+    -- 把目标对象拉到玩家位置（支持 BasePart / Model）
+    local function PullToPlayer(obj, playerPos)
+        if not obj then return false end
+        local ok = pcall(function()
+            if obj:IsA("BasePart") then
+                obj.CFrame = CFrame.new(playerPos)
+            elseif obj:IsA("Model") then
+                obj:PivotTo(CFrame.new(playerPos))
+            end
+        end)
+        return ok
+    end
+
     local SHARD_IN = { "shard", "crystal", "fragment" }
     local SHARD_OUT = {
         "ring", "speed", "stun", "orb", "shop", "store", "vendor",
@@ -307,10 +320,10 @@ do
     local PORTAL_IN = { "portal", "exit", "finish", "teleport", "door", "gate", "enddoor" }
     local PORTAL_OUT = { "shard", "ring", "orb", "shop", "stun", "speed" }
 
-    -- 1. 自动收集碎片（直传水晶本体，吃完立刻下一个）
+    -- 1. 暴力收集碎片：直接把水晶拉到玩家身上
     Tab_Function:Toggle({
         ["Title"] = "自动收集碎片（黑暗欺骗）",
-        ["Desc"] = "直接传送到水晶位置，吃完立即传下一个",
+        ["Desc"] = "直接把水晶吸到玩家位置，瞬间收集",
         ["Callback"] = function(Enabled)
             DarkState.AutoShard = Enabled
             DarkState.Token = DarkState.Token + 1
@@ -318,37 +331,20 @@ do
             if not Enabled then return end
 
             task.spawn(function()
-                local lastTarget = nil
-                local lastPos = nil
-                local stuckCount = 0
-
                 while DarkState.AutoShard and DarkState.Token == myToken do
-                    local shards = FindAll(SHARD_IN, SHARD_OUT)
-                    if #shards == 0 then
-                        task.wait(0.1)
+                    local root = GetRoot()
+                    if not root then
+                        task.wait(0.2)
                     else
-                        local nextShard = shards[1]
+                        local playerPos = root.Position
+                        local shards = FindAll(SHARD_IN, SHARD_OUT)
 
-                        if lastTarget == nextShard.obj and lastPos then
-                            if (nextShard.pos - lastPos).Magnitude < 0.5 then
-                                stuckCount = stuckCount + 1
-                            else
-                                stuckCount = 0
-                            end
-                        else
-                            stuckCount = 0
+                        for _, s in ipairs(shards) do
+                            PullToPlayer(s.obj, playerPos)
                         end
 
-                        if stuckCount >= 3 and #shards > 1 then
-                            nextShard = shards[2]
-                            stuckCount = 0
-                        end
-
-                        TeleportTo(nextShard.obj, 0)
-                        lastTarget = nextShard.obj
-                        lastPos = nextShard.pos
-
-                        task.wait(0.02)
+                        -- 扫描降频到 0.15s，降低 GetDescendants 造成的卡顿
+                        task.wait(0.15)
                     end
                 end
             end)
