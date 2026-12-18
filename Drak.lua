@@ -72,7 +72,7 @@ warn("[JX] BG_ASSET =", tostring(BG_ASSET))
 -- ============================================================
 local Window = Library:CreateWindow({
     ["Folder"] = "MyTestHub",
-    ["Title"] = "JX脚本",
+    ["Title"] = "黑暗欺骗",
     ["Author"] = "作者：无解",
     ["Icon"] = "rbxassetid://7734068321",
     HideSearchBar = false,
@@ -651,8 +651,8 @@ do
 
     -- 1. 自动收集碎片
     Tab_Function:Toggle({
-        ["Title"] = "自动收集碎片（黑暗欺骗）",
-        ["Desc"] = "玩家瞬移到水晶位置并触发触碰",
+        ["Title"] = "自动收集碎片",
+        ["Desc"] = "玩家瞬移到水晶",
         ["Callback"] = function(Enabled)
             DarkState.AutoShard = Enabled
             DarkState.Token = DarkState.Token + 1
@@ -717,7 +717,7 @@ do
     -- 2. 传送到祭坛正后方
     Tab_Function:Button({
         ["Title"] = "传送到祭坛正后方",
-        ["Desc"] = "连续锁定位置 + 自动触碰祭坛/返回环",
+        ["Desc"] = "连续锁定位置",
         ["Callback"] = function()
             local altar = FindBestAltar()
             local targetCF = nil
@@ -742,7 +742,7 @@ do
     -- 3. 传送到传送门
     Tab_Function:Button({
         ["Title"] = "传送到传送门",
-        ["Desc"] = "锁定传送门位置并触发触碰/交互",
+        ["Desc"] = "锁定传送门位置",
         ["Callback"] = function()
             local portal = FindBestPortal()
             local targetCF = nil
