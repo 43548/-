@@ -162,7 +162,7 @@ do
         ALTAR_KEYWORDS = { "altar", "ringaltar", "祭坛" },
         PORTAL_KEYWORDS = { "portal", "传送门" },
 
-        COLLECT_INTERVAL = 0.15,   -- 秒，收集循环间隔
+        COLLECT_INTERVAL = 0.25,   -- 秒，收集循环间隔；反作弊拉回就再调高
         TELEPORT_COOLDOWN = 0.6,   -- 秒，两次传送最小间隔
         TELEPORT_Y_OFFSET = 3,     -- studs，传送落点抬高
         MAX_SHARD_DISTANCE = 500,  -- studs，水晶处理距离上限
@@ -205,17 +205,66 @@ do
         return out
     end
 
-    -- ---------- 1. 暴力收集水晶 ----------
-    local function collectOnce()
-        local _, root = getCharacter()
-        if not root then return 0 end
-        local shards = findMatching(CONFIG.SHARD_KEYWORDS, CONFIG.MAX_SHARD_DISTANCE)
-        for _, p in ipairs(shards) do
-            pcall(function()
-                p.CFrame = CFrame.new(root.Position + Vector3.new(0, -1, 0))
-            end)
+    local function triggerTouch(part, root)
+        if type(firetouchinterest) == "function" then
+            pcall(function() firetouchinterest(root, part, true) end)
+            pcall(function() firetouchinterest(root, part, false) end)
+            pcall(function() firetouchinterest(root, part, 0) end)
+            pcall(function() firetouchinterest(root, part, 1) end)
         end
-        return #shards
+    end
+
+    local function triggerPrompt(part)
+        if type(fireproximityprompt) == "function" then
+            local list = part:IsA("ProximityPrompt") and { part } or part:GetDescendants()
+            for _, d in ipairs(list) do
+                if d:IsA("ProximityPrompt") then
+                    pcall(function() fireproximityprompt(d) end)
+                end
+            end
+        end
+    end
+
+    -- ---------- 1. 暴力收集水晶（玩家瞬移到水晶） ----------
+    local function collectOnce()
+        local char, root = getCharacter()
+        if not root then return 0 end
+
+        local shards = findMatching(CONFIG.SHARD_KEYWORDS, CONFIG.MAX_SHARD_DISTANCE)
+        if #shards == 0 then return 0 end
+
+        local nearest, best = nil, math.huge
+        for _, s in ipairs(shards) do
+            if s and s.Parent then
+                local d = (s.Position - root.Position).Magnitude
+                if d < best then nearest, best = s, d end
+            end
+        end
+
+        if not nearest then return 0 end
+
+        pcall(function()
+            if nearest.CanTouch == false then
+                nearest.CanTouch = true
+            end
+        end)
+
+        pcall(function()
+            root.Anchored = false
+            root.AssemblyLinearVelocity = Vector3.zero
+            root.Velocity = Vector3.zero
+            root.RotVelocity = Vector3.zero
+            root.CFrame = CFrame.new(nearest.Position)
+        end)
+
+        triggerTouch(nearest, root)
+        triggerPrompt(nearest)
+
+        task.wait(0.05)
+
+        triggerTouch(nearest, root)
+
+        return 1
     end
 
     local function startCollect()
@@ -259,14 +308,13 @@ do
 
         root.CFrame = CFrame.new(nearest.Position + Vector3.new(0, CONFIG.TELEPORT_Y_OFFSET, 0))
         lastTp = now
-        print(string.format("[DD] 已传送至 %s (%s)，距离 %.1f studs", label, nearest:GetFullName(), best))
         return true
     end
 
-    -- ---------- 挂 UI ----------
+    -- ---------- UI ----------
     Tab_Function:Toggle({
         ["Title"] = "暴力收集水晶",
-        ["Desc"] = "拉取所有匹配的水晶到脚下",
+        ["Desc"] = "瞬移到每个水晶触发收集",
         ["Callback"] = function(Enabled)
             if Enabled then
                 startCollect()
