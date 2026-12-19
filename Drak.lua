@@ -33,43 +33,6 @@ do
 end
 
 -- ============================================================
--- 背景图解析
--- ============================================================
-local BG_URL = "https://raw.githubusercontent.com/ylt410/Liquid-glass-script/refs/heads/main/E7B068E4-0859-420F-A6B1-AF519C804C39.png"
-
-local function ResolveBg(url)
-    if not url or url == "" then return nil end
-    if string.find(url, "rbxassetid://") or string.find(url, "rbxasset://") then
-        return url
-    end
-    if string.find(url, "http") then
-        local ok, body = pcall(function()
-            return game:HttpGet(url)
-        end)
-        if ok and type(body) == "string" and #body > 0 then
-            local name = "jx_bg.png"
-            local wrote = pcall(function()
-                writefile(name, body)
-            end)
-            if wrote then
-                local ok2, asset = pcall(function()
-                    return getcustomasset(name)
-                end)
-                if ok2 and asset then
-                    return asset
-                end
-            end
-        end
-    end
-    return nil
-end
-
-local BG_ASSET = ResolveBg(BG_URL)
-if not BG_ASSET then
-    warn("[JX] 背景图解析失败，将使用默认背景")
-end
-
--- ============================================================
 -- 创建窗口
 -- ============================================================
 local Window = Library:CreateWindow({
@@ -78,8 +41,6 @@ local Window = Library:CreateWindow({
     ["Author"] = "作者：无解",
     ["Icon"] = "rbxassetid://7734068321",
     HideSearchBar = false,
-    ["Background"] = BG_ASSET,
-    BackgroundImageTransparency = 0.25,
     User = {
         Enabled = true,
         Anonymous = false,
@@ -91,61 +52,6 @@ local Window = Library:CreateWindow({
         end
     }
 })
-
-local function FindMainContainer()
-    local container = nil
-    if Window and Window.UIElements then
-        container = Window.UIElements.Main or Window.UIElements.MainContainer
-    end
-    if not container then
-        local root = game:GetService("CoreGui")
-        local folder = root:FindFirstChild("MyTestHub") or root
-        for _, v in ipairs(folder:GetDescendants()) do
-            if v:IsA("Frame") and (v.Name == "Main" or v.Name == "MainFrame" or v.Name == "Window") then
-                container = v
-                break
-            end
-        end
-    end
-    return container
-end
-
--- 底图兜底 + 圆角裁剪
-task.spawn(function()
-    if not BG_ASSET then return end
-
-    local container = nil
-    for i = 1, 40 do
-        container = FindMainContainer()
-        if container then break end
-        task.wait(0.1)
-    end
-    if not container then return end
-    if container:FindFirstChild("JX_Background") then return end
-
-    local bg = Instance.new("ImageLabel")
-    bg.Name = "JX_Background"
-    bg.Image = BG_ASSET
-    bg.BackgroundTransparency = 1
-    bg.ImageTransparency = 0
-    bg.Size = UDim2.fromScale(1, 1)
-    bg.Position = UDim2.fromScale(0, 0)
-    bg.ZIndex = 0
-    bg.ScaleType = Enum.ScaleType.Crop
-    bg.ClipsDescendants = true
-    bg.Parent = container
-
-    local bgCorner = Instance.new("UICorner")
-    local mainCorner = container:FindFirstChildOfClass("UICorner")
-    bgCorner.CornerRadius = mainCorner and mainCorner.CornerRadius or UDim.new(0, 10)
-    bgCorner.Parent = bg
-
-    for _, desc in ipairs(container:GetDescendants()) do
-        if desc ~= bg and desc:IsA("GuiObject") then
-            if desc.ZIndex < 1 then desc.ZIndex = 1 end
-        end
-    end
-end)
 
 -------------------------------------------------------------------------
 -- Tab: 功能
@@ -277,8 +183,6 @@ do
             for _, p in ipairs(parts) do
                 pcall(function() firetouchinterest(root, p, true) end)
                 pcall(function() firetouchinterest(root, p, false) end)
-                pcall(function() firetouchinterest(root, p, 0) end)
-                pcall(function() firetouchinterest(root, p, 1) end)
             end
         end
 
@@ -545,7 +449,7 @@ do
             score = score + 110
         end
         if hasPrompt then score = score + 90 end
-        if string        if string.find(combined, "door", 1, true)
+        if string.find(combined, "door", 1, true)
             or string.find(combined, "gate", 1, true)
             or string.find(combined, "门", 1, true) then
             score = score + 30
@@ -642,7 +546,7 @@ do
         ShardCache = {}
 
         for _, obj in ipairs(Workspace:GetDescendants()) do
-            if obj:IsA("BasePart") or obj:IsA("Model") then
+                        if obj:IsA("BasePart") or obj:IsA("Model") then
                 if not IsInPlayerCharacter(obj) then
                     if MatchNames(obj, SHARD_IN, SHARD_OUT) then
                         local pos = GetTargetPos(obj)
@@ -693,14 +597,12 @@ do
                     if not root then
                         task.wait(0.05)
                     else
-                        -- 每轮强制刷新缓存，确保新碎片能立刻收到
                         LastCacheTime = 0
                         RefreshShardCache()
 
                         if #ShardCache == 0 then
                             task.wait(0.05)
                         else
-                            -- 一轮内把所有碎片全部传送触碰完，不做等待
                             for i = #ShardCache, 1, -1 do
                                 local item = ShardCache[i]
                                 local obj = item.obj
@@ -717,7 +619,6 @@ do
                                 end
                                 table.remove(ShardCache, i)
                             end
-                            -- 下一轮几乎立即开始，只让出一帧避免卡死
                             RunService.Heartbeat:Wait()
                         end
                     end
@@ -779,19 +680,3 @@ do
         end
     })
 end
-
--- 蓝色边框
-task.spawn(function()
-    for i = 1, 30 do
-        task.wait(0.1)
-        local main = FindMainContainer()
-        if main then
-            local stroke = Instance.new("UIStroke")
-            stroke.Name = "JX_BlueBorder"
-            stroke.Color = Color3.fromRGB(0, 170, 255)
-            stroke.Thickness = 1.5
-            stroke.Parent = main
-            break
-        end
-    end
-end)
