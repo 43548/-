@@ -154,616 +154,141 @@ local Tab_Function = Window:Tab({
 })
 
 -- ============================================================
--- 黑暗欺骗：碎片 / 祭坛 / 传送门
+-- 黑暗欺骗：暴力收集水晶 / 传送祭坛 / 传送传送门
 -- ============================================================
 do
-    local DarkState = {
-        AutoShard = false,
-        Token = 0,
-        CachedAltarCF = nil,
-        CachedPortalCF = nil,
-        TpLockId = 0,
-        TpLockCF = nil,
-        TpLockTarget = nil,
-        TpLockUntil = 0,
-        TpInitialChar = nil,
+    local CONFIG = {
+        SHARD_KEYWORDS = { "shard", "crystal", "soul", "碎片", "水晶" },
+        ALTAR_KEYWORDS = { "altar", "ringaltar", "祭坛" },
+        PORTAL_KEYWORDS = { "portal", "传送门" },
+
+        COLLECT_INTERVAL = 0.15,   -- 秒，收集循环间隔
+        TELEPORT_COOLDOWN = 0.6,   -- 秒，两次传送最小间隔
+        TELEPORT_Y_OFFSET = 3,     -- studs，传送落点抬高
+        MAX_SHARD_DISTANCE = 500,  -- studs，水晶处理距离上限
     }
 
-    local SHARD_IN = { "shard", "crystal", "fragment" }
-    local SHARD_OUT = {
-        "ring", "speed", "stun", "orb", "shop", "store", "vendor",
-        "altar", "portal", "exit", "door", "gate",
-        "速度", "眩晕", "戒指", "传送门"
-    }
+    local collecting = false
+    local collectThread = nil
+    local lastTp = 0
 
-    local function IsInPlayerCharacter(obj)
+    local function getCharacter()
         local char = LocalPlayer.Character
-        if not char then return false end
-        return obj == char or obj:IsDescendantOf(char)
+        return char, char and char:FindFirstChild("HumanoidRootPart")
     end
 
-    local function IsOtherPlayerCharacter(obj)
-        return Players:GetPlayerFromCharacter(obj) ~= nil
-    end
-
-    local function GetRoot()
-        local char = LocalPlayer.Character
-        return char and char:FindFirstChild("HumanoidRootPart")
-    end
-
-    local function GetTargetPos(obj)
-        if not obj or not obj.Parent then return nil end
-        if obj:IsA("BasePart") then
-            return obj.Position
-        elseif obj:IsA("Model") then
-            if obj.PrimaryPart then return obj.PrimaryPart.Position end
-            local ok, cf = pcall(function() return obj:GetPivot() end)
-            if ok and cf then return cf.Position end
-            local part = obj:FindFirstChildWhichIsA("BasePart", true)
-            if part then return part.Position end
-        end
-        return nil
-    end
-
-    local function GetTargetCFrame(obj)
-        if not obj or not obj.Parent then return nil end
-        if obj:IsA("BasePart") then
-            return obj.CFrame
-        elseif obj:IsA("Model") then
-            if obj.PrimaryPart then return obj.PrimaryPart.CFrame end
-            local ok, cf = pcall(function() return obj:GetPivot() end)
-            if ok and cf then return cf end
-            local part = obj:FindFirstChildWhichIsA("BasePart", true)
-            if part then return part.CFrame end
-        end
-        return nil
-    end
-
-    local function GetAllNameText(obj)
-        local names = {}
-        local cur = obj
-        for _ = 1, 5 do
-            if not cur then break end
-            if cur.Name and cur.Name ~= "" then
-                table.insert(names, string.lower(cur.Name))
-            end
-            cur = cur.Parent
-        end
-        if obj:IsA("Model") or obj:IsA("Folder") then
-            for _, d in ipairs(obj:GetDescendants()) do
-                if (d:IsA("BasePart") or d:IsA("StringValue") or d:IsA("TextLabel")) and d.Name ~= "" then
-                    table.insert(names, string.lower(d.Name))
-                end
-            end
-        end
-        return table.concat(names, " ")
-    end
-
-    local function GetPromptText(obj)
-        local texts = {}
-        local list = obj:IsA("ProximityPrompt") and { obj } or obj:GetDescendants()
-        for _, d in ipairs(list) do
-            if d:IsA("ProximityPrompt") then
-                table.insert(texts, string.lower((d.ActionText or "") .. " " .. (d.ObjectText or "")))
-            end
-        end
-        return table.concat(texts, " ")
-    end
-
-    local function MatchNames(obj, includeList, excludeList)
-        local text = GetAllNameText(obj)
-        for _, ex in ipairs(excludeList) do
-            if string.find(text, string.lower(ex), 1, true) then return false end
-        end
-        for _, inc in ipairs(includeList) do
-            if string.find(text, string.lower(inc), 1, true) then return true end
+    local function nameMatch(inst, kws)
+        local n = inst.Name:lower()
+        for _, kw in ipairs(kws) do
+            if n:find(kw, 1, true) then return true end
         end
         return false
     end
 
-    -- 交互触发：触碰 + ProximityPrompt
-    local function TriggerInteractions(container, root)
-        if not container or not root then return end
-        local parts = {}
-        if container:IsA("BasePart") then
-            table.insert(parts, container)
-        else
-            for _, d in ipairs(container:GetDescendants()) do
-                if d:IsA("BasePart") then table.insert(parts, d) end
+    local function findMatching(kws, maxDist)
+        local out = {}
+        local _, root = getCharacter()
+        local origin = root and root.Position
+        for _, d in ipairs(Workspace:GetDescendants()) do
+            local part
+            if d:IsA("BasePart") and nameMatch(d, kws) then
+                part = d
+            elseif d:IsA("Model") and nameMatch(d, kws) then
+                part = d.PrimaryPart or d:FindFirstChildWhichIsA("BasePart")
             end
-        end
-
-        if type(firetouchinterest) == "function" then
-            for _, p in ipairs(parts) do
-                pcall(function() firetouchinterest(root, p, true) end)
-                pcall(function() firetouchinterest(root, p, false) end)
-                pcall(function() firetouchinterest(root, p, 0) end)
-                pcall(function() firetouchinterest(root, p, 1) end)
-            end
-        end
-
-        if type(fireproximityprompt) == "function" then
-            local list = container:IsA("ProximityPrompt") and { container } or container:GetDescendants()
-            for _, d in ipairs(list) do
-                if d:IsA("ProximityPrompt") then
-                    pcall(function() fireproximityprompt(d) end)
+            if part then
+                if not origin or not maxDist or (part.Position - origin).Magnitude <= maxDist then
+                    table.insert(out, part)
                 end
             end
+        end
+        return out
+    end
+
+    -- ---------- 1. 暴力收集水晶 ----------
+    local function collectOnce()
+        local _, root = getCharacter()
+        if not root then return 0 end
+        local shards = findMatching(CONFIG.SHARD_KEYWORDS, CONFIG.MAX_SHARD_DISTANCE)
+        for _, p in ipairs(shards) do
+            pcall(function()
+                p.CFrame = CFrame.new(root.Position + Vector3.new(0, -1, 0))
+            end)
+        end
+        return #shards
+    end
+
+    local function startCollect()
+        if collecting then return end
+        collecting = true
+        collectThread = task.spawn(function()
+            while collecting do
+                pcall(collectOnce)
+                task.wait(CONFIG.COLLECT_INTERVAL)
+            end
+        end)
+    end
+
+    local function stopCollect()
+        collecting = false
+        if collectThread then
+            task.cancel(collectThread)
+            collectThread = nil
         end
     end
 
-    -- 连续锁定传送
-    local function TeleportWithLock(targetCF, targetObj, lockSeconds)
-        if not targetCF then return false end
+    -- ---------- 2 & 3. 传送 ----------
+    local function teleportTo(kws, label)
+        local now = tick()
+        if now - lastTp < CONFIG.TELEPORT_COOLDOWN then return false end
 
-        local initialChar = LocalPlayer.Character
-        DarkState.TpInitialChar = initialChar
-        DarkState.TpLockId = DarkState.TpLockId + 1
-        local lockId = DarkState.TpLockId
-        DarkState.TpLockCF = targetCF
-        DarkState.TpLockTarget = targetObj
-        DarkState.TpLockUntil = os.clock() + (lockSeconds or 1.0)
+        local targets = findMatching(kws, nil)
+        if #targets == 0 then
+            warn("[DD] 未找到 " .. label .. "，检查 CONFIG." .. label .. "_KEYWORDS")
+            return false
+        end
 
-        task.spawn(function()
-            while DarkState.TpLockId == lockId and os.clock() < DarkState.TpLockUntil do
-                if LocalPlayer.Character ~= initialChar then
-                    break
-                end
+        local _, root = getCharacter()
+        if not root then return false end
 
-                local char = LocalPlayer.Character
-                local root = char and char:FindFirstChild("HumanoidRootPart")
-                if root then
-                    pcall(function()
-                        root.Anchored = false
-                        root.AssemblyLinearVelocity = Vector3.zero
-                        root.Velocity = Vector3.zero
-                        root.RotVelocity = Vector3.zero
-                        root.CFrame = targetCF
-                    end)
-                    if targetObj and targetObj.Parent then
-                        TriggerInteractions(targetObj, root)
-                    end
-                end
-                RunService.Heartbeat:Wait()
-            end
+        local nearest, best = nil, math.huge
+        for _, p in ipairs(targets) do
+            local d = (p.Position - root.Position).Magnitude
+            if d < best then nearest, best = p, d end
+        end
 
-            if LocalPlayer.Character == initialChar then
-                local root = GetRoot()
-                if root then
-                    pcall(function()
-                        root.AssemblyLinearVelocity = Vector3.zero
-                        root.Velocity = Vector3.zero
-                        root.CFrame = targetCF
-                    end)
-                end
-            end
-        end)
-
+        root.CFrame = CFrame.new(nearest.Position + Vector3.new(0, CONFIG.TELEPORT_Y_OFFSET, 0))
+        lastTp = now
+        print(string.format("[DD] 已传送至 %s (%s)，距离 %.1f studs", label, nearest:GetFullName(), best))
         return true
     end
 
-    local function IsPosBlocked(pos, ignoreObj)
-        local ignoreList = {}
-        if LocalPlayer.Character then
-            table.insert(ignoreList, LocalPlayer.Character)
-        end
-        if ignoreObj then
-            table.insert(ignoreList, ignoreObj)
-        end
-
-        local params = OverlapParams.new()
-        params.FilterType = Enum.RaycastFilterType.Exclude
-        params.FilterDescendantsInstances = ignoreList
-
-        local parts = Workspace:GetPartBoundsInBox(CFrame.new(pos), Vector3.new(3, 5, 3), params)
-        for _, p in ipairs(parts) do
-            if p and p:IsA("BasePart") and p.CanCollide and p.Transparency < 0.95 then
-                return true
-            end
-        end
-        return false
-    end
-
-    -- 祭坛查找
-    local ALTAR_BAD = {
-        "shard", "crystal", "fragment", "speed", "stun", "orb", "shop", "store", "vendor",
-        "monkey", "girl", "duck", "rabbit", "chicken", "pig", "bear", "demon", "monster", "enemy", "projectile",
-        "碎片", "水晶", "速度", "眩晕", "商店", "猴子", "女孩", "鸭子", "兔子", "鸡", "猪", "熊", "恶魔", "怪物"
-    }
-
-    local function ScoreAltar(obj)
-        if IsInPlayerCharacter(obj) or IsOtherPlayerCharacter(obj) then return -1 end
-        if not (obj:IsA("BasePart") or obj:IsA("Model")) then return -1 end
-
-        local text = GetAllNameText(obj)
-        local prompt = GetPromptText(obj)
-        local combined = text .. " " .. prompt
-
-        for _, bad in ipairs(ALTAR_BAD) do
-            if string.find(combined, bad, 1, true) then return -1 end
-        end
-
-        local hasAltar = string.find(combined, "altar", 1, true)
-            or string.find(combined, "祭坛", 1, true)
-            or string.find(combined, "returnring", 1, true)
-            or string.find(combined, "return_ring", 1, true)
-            or string.find(combined, "teleportring", 1, true)
-            or string.find(combined, "ring", 1, true)
-            or string.find(combined, "shrine", 1, true)
-            or string.find(combined, "pedestal", 1, true)
-            or string.find(combined, "环", 1, true)
-
-        local hasSafe = string.find(combined, "safe", 1, true)
-            or string.find(combined, "安全", 1, true)
-            or string.find(combined, "return", 1, true)
-            or string.find(combined, "返回", 1, true)
-            or string.find(combined, "checkpoint", 1, true)
-            or string.find(combined, "elevator", 1, true)
-            or string.find(combined, "电梯", 1, true)
-            or string.find(combined, "spawn", 1, true)
-            or string.find(combined, "出生", 1, true)
-            or string.find(combined, "center", 1, true)
-            or string.find(combined, "中心", 1, true)
-            or string.find(combined, "home", 1, true)
-
-        if not hasAltar and not hasSafe then return -1 end
-
-        local wallish = string.find(combined, "wall", 1, true)
-            or string.find(combined, "墙", 1, true)
-            or string.find(combined, "glass", 1, true)
-            or string.find(combined, "barrier", 1, true)
-        if wallish and not string.find(combined, "altar", 1, true)
-            and not string.find(combined, "ring", 1, true) then
-            return -1
-        end
-
-        local score = 0
-        if string.find(combined, "altar", 1, true) or string.find(combined, "祭坛", 1, true) then score = score + 100 end
-        if string.find(combined, "returnring", 1, true)
-            or string.find(combined, "teleportring", 1, true)
-            or string.find(combined, "ring", 1, true)
-            or string.find(combined, "环", 1, true) then
-            score = score + 80
-        end
-        if string.find(prompt, "return", 1, true)
-            or string.find(prompt, "altar", 1, true)
-            or string.find(prompt, "祭坛", 1, true)
-            or string.find(prompt, "返回", 1, true) then
-            score = score + 70
-        end
-        if string.find(combined, "checkpoint", 1, true)
-            or string.find(combined, "safe", 1, true)
-            or string.find(combined, "安全", 1, true) then
-            score = score + 50
-        end
-        if string.find(combined, "elevator", 1, true) or string.find(combined, "电梯", 1, true) then
-            score = score + 30
-        end
-
-        return score
-    end
-
-    local function FindBestAltar()
-        local root = GetRoot()
-        local origin = root and root.Position or Vector3.zero
-        local bestObj, bestScore, bestDist = nil, 0, math.huge
-
-        for _, obj in ipairs(Workspace:GetDescendants()) do
-            if obj:IsA("BasePart") or obj:IsA("Model") then
-                local score = ScoreAltar(obj)
-                if score > 0 then
-                    local pos = GetTargetPos(obj)
-                    if pos then
-                        local d = (pos - origin).Magnitude
-                        if score > bestScore or (score == bestScore and d < bestDist) then
-                            bestScore = score
-                            bestDist = d
-                            bestObj = obj
-                        end
-                    end
-                end
-            end
-        end
-        return bestObj
-    end
-
-    -- 传送门查找
-    local PORTAL_BAD = {
-        "shard", "crystal", "fragment", "orb", "shop", "stun", "speed",
-        "monkey", "girl", "duck", "rabbit", "chicken", "pig", "bear", "demon", "monster", "enemy",
-        "碎片", "水晶", "速度", "眩晕", "商店", "猴子", "女孩", "鸭子", "兔子", "鸡", "猪", "熊", "恶魔", "怪物"
-    }
-
-    local function ScorePortal(obj)
-        if IsInPlayerCharacter(obj) or IsOtherPlayerCharacter(obj) then return -1 end
-        if not (obj:IsA("BasePart") or obj:IsA("Model")) then return -1 end
-
-        local text = GetAllNameText(obj)
-        local prompt = GetPromptText(obj)
-        local combined = text .. " " .. prompt
-
-        for _, bad in ipairs(PORTAL_BAD) do
-            if string.find(combined, bad, 1, true) then return -1 end
-        end
-
-        local hasPortal = string.find(combined, "portal", 1, true)
-            or string.find(combined, "exit", 1, true)
-            or string.find(combined, "escape", 1, true)
-            or string.find(combined, "finish", 1, true)
-            or string.find(combined, "goal", 1, true)
-            or string.find(combined, "enddoor", 1, true)
-            or string.find(combined, "end_door", 1, true)
-            or string.find(combined, "exitdoor", 1, true)
-            or string.find(combined, "teleport", 1, true)
-            or string.find(combined, "next", 1, true)
-            or string.find(combined, "传送门", 1, true)
-            or string.find(combined, "出口", 1, true)
-            or string.find(combined, "终点", 1, true)
-            or string.find(combined, "逃生", 1, true)
-            or string.find(combined, "撤离", 1, true)
-
-        local hasDoor = string.find(combined, "door", 1, true)
-            or string.find(combined, "gate", 1, true)
-            or string.find(combined, "门", 1, true)
-
-        local hasPrompt = string.find(prompt, "enter", 1, true)
-            or string.find(prompt, "exit", 1, true)
-            or string.find(prompt, "escape", 1, true)
-            or string.find(prompt, "leave", 1, true)
-            or string.find(prompt, "finish", 1, true)
-            or string.find(prompt, "teleport", 1, true)
-            or string.find(prompt, "next", 1, true)
-            or string.find(prompt, "进入", 1, true)
-            or string.find(prompt, "离开", 1, true)
-            or string.find(prompt, "出口", 1, true)
-
-        if not hasPortal and not hasDoor and not hasPrompt then return -1 end
-
-        local score = 0
-        if string.find(combined, "portal", 1, true) or string.find(combined, "传送门", 1, true) then score = score + 120 end
-        if string.find(combined, "exit", 1, true)
-            or string.find(combined, "escape", 1, true)
-            or string.find(combined, "finish", 1, true)
-            or string.find(combined, "goal", 1, true)
-            or string.find(combined, "出口", 1, true)
-            or string.find(combined, "终点", 1, true)
-            or string.find(combined, "逃生", 1, true) then
-            score = score + 100
-        end
-        if string.find(combined, "enddoor", 1, true)
-            or string.find(combined, "exitdoor", 1, true)
-            or string.find(combined, "end_door", 1, true) then
-            score = score + 110
-        end
-        if hasPrompt then score = score + 90 end
-        if string.find(combined, "door", 1, true)
-            or string.find(combined, "gate", 1, true)
-            or string.find(combined, "门", 1, true) then
-            score = score + 30
-        end
-        return s        return score
-    end
-
-    local function FindBestPortal()
-        local root = GetRoot()
-        local origin = root and root.Position or Vector3.zero
-        local bestObj, bestScore, bestDist = nil, 0, math.huge
-
-        for _, obj in ipairs(Workspace:GetDescendants()) do
-            if obj:IsA("BasePart") or obj:IsA("Model") then
-                local score = ScorePortal(obj)
-                if score > 0 then
-                    local pos = GetTargetPos(obj)
-                    if pos then
-                        local d = (pos - origin).Magnitude
-                        if score > bestScore or (score == bestScore and d < bestDist) then
-                            bestScore = score
-                            bestDist = d
-                            bestObj = obj
-                        end
-                    end
-                end
-            end
-        end
-        return bestObj
-    end
-
-    local function BuildAltarCF(altar)
-        local cf = GetTargetCFrame(altar)
-        if not cf then return nil end
-
-        local pos = cf.Position
-        local look = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z)
-        if look.Magnitude < 0.01 then
-            local root = GetRoot()
-            if root then
-                look = Vector3.new(root.Position.X - pos.X, 0, root.Position.Z - pos.Z)
-            end
-        end
-        if look.Magnitude < 0.01 then
-            look = Vector3.new(0, 0, 1)
-        end
-        look = look.Unit
-
-        local candidates = {
-            pos - look * 4 + Vector3.new(0, 3, 0),
-            pos - look * 6 + Vector3.new(0, 3, 0),
-            pos + look * 4 + Vector3.new(0, 3, 0),
-            pos + Vector3.new(0, 4, 0),
-        }
-
-        local chosen = candidates[1]
-        for _, c in ipairs(candidates) do
-            if not IsPosBlocked(c, altar) then
-                chosen = c
-                break
-            end
-        end
-
-        local faceTarget = Vector3.new(pos.X, chosen.Y, pos.Z)
-        return CFrame.lookAt(chosen, faceTarget)
-    end
-
-    local ShardCache = {}
-    local LastCacheTime = 0
-
-    local function RefreshShardCache()
-        local now = os.clock()
-        if now - LastCacheTime < 1.5 and #ShardCache > 0 then return end
-        LastCacheTime = now
-        ShardCache = {}
-
-        for _, obj in ipairs(Workspace:GetDescendants()) do
-            if obj:IsA("BasePart") or obj:IsA("Model") then
-                if not IsInPlayerCharacter(obj) then
-                    if MatchNames(obj, SHARD_IN, SHARD_OUT) then
-                        local pos = GetTargetPos(obj)
-                        if pos then
-                            table.insert(ShardCache, { obj = obj, pos = pos })
-                        end
-                    end
-                end
-            end
-        end
-    end
-
-    -- 后台缓存祭坛/传送门位置，逃亡阶段对象临时消失也能兜底
-    task.spawn(function()
-        while true do
-            task.wait(1.0)
-            local altar = FindBestAltar()
-            if altar then
-                local cf = BuildAltarCF(altar)
-                if cf then
-                    DarkState.CachedAltarCF = cf
-                end
-            end
-
-            local portal = FindBestPortal()
-            if portal then
-                local cf = GetTargetCFrame(portal)
-                if cf then
-                    DarkState.CachedPortalCF = CFrame.new(cf.Position + Vector3.new(0, 3, 0))
-                end
-            end
-        end
-    end)
-
-    -- 1. 自动收集碎片
+    -- ---------- 挂 UI ----------
     Tab_Function:Toggle({
-        ["Title"] = "自动收集碎片",
-        ["Desc"] = "玩家瞬移到水晶",
+        ["Title"] = "暴力收集水晶",
+        ["Desc"] = "拉取所有匹配的水晶到脚下",
         ["Callback"] = function(Enabled)
-            DarkState.AutoShard = Enabled
-            DarkState.Token = DarkState.Token + 1
-            local myToken = DarkState.Token
-            if not Enabled then return end
-
-            task.spawn(function()
-                RefreshShardCache()
-
-                while DarkState.AutoShard and DarkState.Token == myToken do
-                    local root = GetRoot()
-                    if not root then
-                        task.wait(0.15)
-                    else
-                        local origin = root.Position
-                        local bestIndex, bestDist = nil, math.huge
-
-                        for i = #ShardCache, 1, -1 do
-                            local item = ShardCache[i]
-                            local obj = item.obj
-                            if not obj or not obj.Parent then
-                                table.remove(ShardCache, i)
-                            else
-                                local pos = GetTargetPos(obj)
-                                if pos then
-                                    local d = (pos - origin).Magnitude
-                                    if d < bestDist then
-                                        bestDist = d
-                                        bestIndex = i
-                                    end
-                                else
-                                    table.remove(ShardCache, i)
-                                end
-                            end
-                        end
-
-                        if not bestIndex then
-                            RefreshShardCache()
-                            task.wait(0.12)
-                        else
-                            local item = ShardCache[bestIndex]
-                            local pos = GetTargetPos(item.obj)
-                            if pos then
-                                pcall(function()
-                                    root.AssemblyLinearVelocity = Vector3.zero
-                                    root.Velocity = Vector3.zero
-                                    root.CFrame = CFrame.new(pos)
-                                end)
-                                TriggerInteractions(item.obj, root)
-                                table.remove(ShardCache, bestIndex)
-                            else
-                                table.remove(ShardCache, bestIndex)
-                            end
-                            RunService.Heartbeat:Wait()
-                        end
-                    end
-                end
-            end)
-        end
-    })
-
-    -- 2. 传送到祭坛正后方
-    Tab_Function:Button({
-        ["Title"] = "传送到祭坛正后方",
-        ["Desc"] = "连续锁定位置",
-        ["Callback"] = function()
-            local altar = FindBestAltar()
-            local targetCF = nil
-
-            if altar then
-                targetCF = BuildAltarCF(altar)
-            end
-
-            if not targetCF and DarkState.CachedAltarCF then
-                targetCF = DarkState.CachedAltarCF
-                altar = nil
-            end
-
-            if targetCF then
-                TeleportWithLock(targetCF, altar, 1.0)
+            if Enabled then
+                startCollect()
             else
-                warn("[JX] 未找到祭坛，且无缓存坐标")
+                stopCollect()
             end
         end
     })
 
-    -- 3. 传送到传送门
+    Tab_Function:Button({
+        ["Title"] = "传送到祭坛",
+        ["Desc"] = "瞬移到最近的祭坛",
+        ["Callback"] = function()
+            teleportTo(CONFIG.ALTAR_KEYWORDS, "祭坛")
+        end
+    })
+
     Tab_Function:Button({
         ["Title"] = "传送到传送门",
-        ["Desc"] = "锁定传送门位置",
+        ["Desc"] = "瞬移到最近的传送门",
         ["Callback"] = function()
-            local portal = FindBestPortal()
-            local targetCF = nil
-
-            if portal then
-                local cf = GetTargetCFrame(portal)
-                if cf then
-                    targetCF = CFrame.new(cf.Position + Vector3.new(0, 3, 0))
-                end
-            end
-
-            if not targetCF and DarkState.CachedPortalCF then
-                targetCF = DarkState.CachedPortalCF
-                portal = nil
-            end
-
-            if targetCF then
-                TeleportWithLock(targetCF, portal, 1.0)
-            else
-                warn("[JX] 未找到传送门，且无缓存坐标")
-            end
+            teleportTo(CONFIG.PORTAL_KEYWORDS, "传送门")
         end
     })
 end
