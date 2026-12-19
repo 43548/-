@@ -154,7 +154,7 @@ local Tab_Function = Window:Tab({
 })
 
 -- ============================================================
--- 黑暗欺骗：暴力收集水晶 / 传送祭坛 / 传送传送门
+-- 黑暗欺骗：暴力收集水晶（提速版） / 传送祭坛 / 传送传送门
 -- ============================================================
 do
     local CONFIG = {
@@ -162,10 +162,11 @@ do
         ALTAR_KEYWORDS = { "altar", "ringaltar", "祭坛" },
         PORTAL_KEYWORDS = { "portal", "传送门" },
 
-        COLLECT_INTERVAL = 0.25,   -- 秒，收集循环间隔；反作弊拉回就再调高
-        TELEPORT_COOLDOWN = 0.6,   -- 秒，两次传送最小间隔
-        TELEPORT_Y_OFFSET = 3,     -- studs，传送落点抬高
-        MAX_SHARD_DISTANCE = 500,  -- studs，水晶处理距离上限
+        FRAMES_PER_SHARD = 1,      -- 每颗之间等几帧（1 帧 ≈ 0.017s）；被拉回就调到 2~3
+        RESCAN_INTERVAL = 0.5,     -- 秒，列表耗尽后重新扫描的间隔
+        TELEPORT_COOLDOWN = 0.6,   -- 秒，按钮传送冷却
+        TELEPORT_Y_OFFSET = 3,     -- studs
+        MAX_SHARD_DISTANCE = 1000, -- studs
     }
 
     local collecting = false
@@ -225,57 +226,64 @@ do
         end
     end
 
-    -- ---------- 1. 暴力收集水晶（玩家瞬移到水晶） ----------
-    local function collectOnce()
-        local char, root = getCharacter()
-        if not root then return 0 end
+    local function sortByDistance(list, root)
+        table.sort(list, function(a, b)
+            local da = (a.Position - root.Position).Magnitude
+            local db = (b.Position - root.Position).Magnitude
+            return da < db
+        end)
+    end
 
-        local shards = findMatching(CONFIG.SHARD_KEYWORDS, CONFIG.MAX_SHARD_DISTANCE)
-        if #shards == 0 then return 0 end
+    -- ---------- 1. 暴力收集水晶（提速版） ----------
+    local function collectLoop()
+        while collecting do
+            local char, root = getCharacter()
+            if not root then
+                task.wait(0.1)
+            else
+                local shards = findMatching(CONFIG.SHARD_KEYWORDS, CONFIG.MAX_SHARD_DISTANCE)
 
-        local nearest, best = nil, math.huge
-        for _, s in ipairs(shards) do
-            if s and s.Parent then
-                local d = (s.Position - root.Position).Magnitude
-                if d < best then nearest, best = s, d end
+                if #shards == 0 then
+                    task.wait(CONFIG.RESCAN_INTERVAL)
+                else
+                    sortByDistance(shards, root)
+
+                    for _, shard in ipairs(shards) do
+                        if not collecting then break end
+                        if shard and shard.Parent then
+                            pcall(function()
+                                if shard.CanTouch == false then
+                                    shard.CanTouch = true
+                                end
+                            end)
+
+                            pcall(function()
+                                root.Anchored = false
+                                root.AssemblyLinearVelocity = Vector3.zero
+                                root.Velocity = Vector3.zero
+                                root.RotVelocity = Vector3.zero
+                                root.CFrame = CFrame.new(shard.Position)
+                            end)
+
+                            triggerTouch(shard, root)
+                            triggerPrompt(shard)
+
+                            for _ = 1, CONFIG.FRAMES_PER_SHARD do
+                                RunService.Heartbeat:Wait()
+                            end
+
+                            triggerTouch(shard, root)
+                        end
+                    end
+                end
             end
         end
-
-        if not nearest then return 0 end
-
-        pcall(function()
-            if nearest.CanTouch == false then
-                nearest.CanTouch = true
-            end
-        end)
-
-        pcall(function()
-            root.Anchored = false
-            root.AssemblyLinearVelocity = Vector3.zero
-            root.Velocity = Vector3.zero
-            root.RotVelocity = Vector3.zero
-            root.CFrame = CFrame.new(nearest.Position)
-        end)
-
-        triggerTouch(nearest, root)
-        triggerPrompt(nearest)
-
-        task.wait(0.05)
-
-        triggerTouch(nearest, root)
-
-        return 1
     end
 
     local function startCollect()
         if collecting then return end
         collecting = true
-        collectThread = task.spawn(function()
-            while collecting do
-                pcall(collectOnce)
-                task.wait(CONFIG.COLLECT_INTERVAL)
-            end
-        end)
+        collectThread = task.spawn(collectLoop)
     end
 
     local function stopCollect()
