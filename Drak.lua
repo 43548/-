@@ -12,7 +12,7 @@ local function GetCamera()
 end
 
 -- 安全加载 UI 库
-local UI_Library_URL = "https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"
+loadstring(game:HttpGet("https://raw.githubusercontent.com/deividcomsono/Obsidian/main/Library.lua"))()
 local Library
 do
     local ok, src = pcall(function()
